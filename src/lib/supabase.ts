@@ -1,5 +1,5 @@
 import {createClient} from '@supabase/supabase-js';
-import {compressOperationalPhoto,shouldCompressOperationalPhoto} from './photoCompression';
+import {preparePhotoForUpload} from './photoCompression';
 export const URL=import.meta.env.VITE_SUPABASE_URL?.trim()||'';
 export const KEY=import.meta.env.VITE_SUPABASE_ANON_KEY?.trim()||'';
 export const CONFIGURED=Boolean(URL.startsWith('https://')&&KEY&& !URL.includes('SEU-PROJETO')&&!KEY.includes('COLE_A_'));
@@ -12,11 +12,12 @@ export async function authAction(payload:Record<string,unknown>,accessToken?:str
   if(!response.ok)throw new Error(data.error||'Não foi possível concluir a operação.');
   return data;
 }
-export async function uploadPhoto(file:File, folder:'anomalies'|'occurrences'|'equipment'){
-  if(file.size>10*1024*1024) throw new Error('A imagem deve ter no máximo 10 MB.');
+export async function uploadPhoto(file:File, folder:'anomalies'|'occurrences'|'equipment', options:{compress?:boolean}={}){
   if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('Use JPEG, PNG ou WebP.');
-  // Apenas fotos anexadas a checklists e ocorrências: imagens oficiais do equipamento não mudam.
-  const uploadFile=shouldCompressOperationalPhoto(folder)?await compressOperationalPhoto(file):file;
+  // Por padrão, as fotos operacionais são comprimidas. O operador pode optar pelo original.
+  // Fotografias oficiais dos equipamentos nunca são comprimidas.
+  const uploadFile=await preparePhotoForUpload(file,folder,options.compress!==false);
+  if(uploadFile.size>10*1024*1024) throw new Error('A imagem enviada deve ter no máximo 10 MB. Ative a compressão ou selecione uma foto menor.');
   const ext=uploadFile.type==='image/png'?'png':uploadFile.type==='image/webp'?'webp':'jpg';
   const path=`${folder}/${crypto.randomUUID()}.${ext}`;
   const {error}=await supabase.storage.from('plant-photos').upload(path,uploadFile,{contentType:uploadFile.type,upsert:false});

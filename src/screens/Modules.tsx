@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react';
 import {AlertTriangle,ArrowLeft,ArrowRight,CheckCircle2,ClipboardCheck,FileClock,Info,Plus,Save,ShieldAlert,Timer,Upload} from 'lucide-react';
 import {ANSWERS,CONDITIONS,MODULES,QUESTIONS,type ModuleCode} from '../lib/catalog';
-import {supabase,uploadPhoto} from '../lib/supabase';
+import {niceError,supabase,uploadPhoto} from '../lib/supabase';
 import {Panel,Pill,Photo,Stamp,Empty,Button} from '../components/Shared';
 import {formatWhen} from '../lib/time';
 import {getPendingIndexes,validateChecklistDraft} from '../lib/checklistDraft';
@@ -30,7 +30,7 @@ export function ModulesGrid({data,onOpen,images}:{data:ScreenProps['data'];onOpe
  })}</div>;
 }
 
-type Draft={status:string;detail:string;photo:File|null;baseRevision:number|null};
+type Draft={status:string;detail:string;photo:File|null;compressPhoto:boolean;baseRevision:number|null};
 export function ModuleScreen({code,images,...props}:ScreenProps&{code:ModuleCode;images:Record<string,string>}){
  const {shift,data,canEdit,busy,action,navigate}=props;
  const m=MODULES.find(x=>x.code===code)!;
@@ -70,6 +70,7 @@ export function ModuleScreen({code,images,...props}:ScreenProps&{code:ModuleCode
     status:existing?.status||'',
     detail:existing?.detail||'',
     photo:null,
+    compressPhoto:true,
     baseRevision:existing?.revision??null
    };
    return {...old,[index]:{...current,...partial}};
@@ -106,7 +107,7 @@ export function ModuleScreen({code,images,...props}:ScreenProps&{code:ModuleCode
     }
     try{
      const path=draft.status==='anomalia'
-      ? (draft.photo?await uploadPhoto(draft.photo,'anomalies'):(old?.status==='anomalia'?old.photo_path:null))
+      ? (draft.photo?await uploadPhoto(draft.photo,'anomalies',{compress:draft.compressPhoto}):(old?.status==='anomalia'?old.photo_path:null))
       :null;
      const values={status:draft.status,detail:draft.status==='conforme'?null:draft.detail.trim(),photo_path:path};
      if(old){
@@ -124,7 +125,9 @@ export function ModuleScreen({code,images,...props}:ScreenProps&{code:ModuleCode
       const next={...prev};delete next[index];return next;
      });
     }catch(error){
-     throw new Error(`Falha ao salvar o item ${String(index).padStart(2,'0')}: ${error instanceof Error?error.message:String(error)}. As respostas gravadas anteriormente foram mantidas.`);
+     // PostgrestError pode ser um objeto simples: String(error) mostraria [object Object].
+     console.error(`[Checklist ${code}] Falha ao salvar item ${index}`, error);
+     throw new Error(`Falha ao salvar o item ${String(index).padStart(2,'0')}: ${niceError(error)}. As respostas gravadas anteriormente foram mantidas.`);
     }
    }
   },`${total} ${total===1?'resposta salva':'respostas salvas'} no Supabase.`);
@@ -177,7 +180,7 @@ export function ModuleScreen({code,images,...props}:ScreenProps&{code:ModuleCode
        // Não salvar automaticamente: respostas serão confirmadas pelo botão final.
      }}>{opt.label}</button>)}</div>
      {val&&val!=='conforme'&&<div className="answer-detail"><label>{val==='anomalia'?'Descrição obrigatória da anomalia':'Justificativa obrigatória'}<textarea rows={2} disabled={!canEdit} placeholder="Descreva de forma objetiva..." value={detail} onChange={e=>edit(i,{detail:e.target.value})}/></label>
-      {val==='anomalia'&&<><label className="file-label"><Upload size={15}/> {d?.photo?.name||'Adicionar fotografia (opcional)'}<input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" disabled={!canEdit} onChange={e=>edit(i,{photo:e.target.files?.[0]||null})}/></label>{saved?.photo_path&&<Photo path={saved.photo_path} small/>}</>}
+      {val==='anomalia'&&<><label className="file-label"><Upload size={15}/> {d?.photo?.name||'Adicionar fotografia (opcional)'}<input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" disabled={!canEdit} onChange={e=>edit(i,{photo:e.target.files?.[0]||null})}/></label>{d?.photo&&<label className="check-inline"><input type="checkbox" checked={d.compressPhoto} disabled={!canEdit||busy} onChange={e=>edit(i,{compressPhoto:e.target.checked})}/> Comprimir foto para economizar espaço (recomendado)</label>}{saved?.photo_path&&<Photo path={saved.photo_path} small/>}</>}
       {d?.status&&detail.trim().length<3&&<span className="checklist-field-warning">Preencha ao menos 3 caracteres para salvar este item.</span>}</div>}
      {saved&&!d&&<div className="question-foot"><Stamp date={saved.updated_at}/>{saved.revision>1&&<span className="edit-flag">Editado</span>}{canEdit&&<button type="button" className="small-link" onClick={()=>{void annulRecord('checklist_responses',saved.id,saved.revision,action).then(ok=>{if(ok)setDrafts(old=>{const next={...old};delete next[i];return next;});});}}>Anular resposta</button>}</div>}
     </article>;

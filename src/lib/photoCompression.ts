@@ -82,3 +82,9 @@ export async function compressOperationalPhoto(file: File): Promise<File> {
     if (canvas) { canvas.width = 0; canvas.height = 0; }
   }
 }
+
+/** Respeita a escolha do operador; fotos dos equipamentos nunca são processadas. */
+export async function preparePhotoForUpload(file: File, folder: string, compress = true): Promise<File> {
+  if (!compress || !shouldCompressOperationalPhoto(folder)) return file;
+  return compressOperationalPhoto(file);
+}

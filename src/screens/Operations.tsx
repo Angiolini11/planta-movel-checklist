@@ -89,12 +89,12 @@ export function OccurrencesScreen(props:ScreenProps){
  const {shift,data,canEdit,busy,action}=props;
  const [edit,setEdit]=useState<Occurrence|null>(null);
  const [category,setCategory]=useState(OCCURRENCE_CATEGORIES[0]);const [happened,setHappened]=useState(spInputNow());
- const [description,setDescription]=useState('');const [pending,setPending]=useState(false);const [photo,setPhoto]=useState<File|null>(null);
- function reset(){setEdit(null);setCategory(OCCURRENCE_CATEGORIES[0]);setHappened(spInputNow());setDescription('');setPending(false);setPhoto(null);}
+ const [description,setDescription]=useState('');const [pending,setPending]=useState(false);const [photo,setPhoto]=useState<File|null>(null);const [compressPhoto,setCompressPhoto]=useState(true);
+ function reset(){setEdit(null);setCategory(OCCURRENCE_CATEGORIES[0]);setHappened(spInputNow());setDescription('');setPending(false);setPhoto(null);setCompressPhoto(true);}
  useEffect(reset,[shift.id]);
- function editRecord(o:Occurrence){setEdit(o);setCategory(o.category);setHappened(toSPInput(o.happened_at));setDescription(o.description);setPending(o.generate_pending);setPhoto(null);window.scrollTo({top:0,behavior:'smooth'});}
+ function editRecord(o:Occurrence){setEdit(o);setCategory(o.category);setHappened(toSPInput(o.happened_at));setDescription(o.description);setPending(o.generate_pending);setPhoto(null);setCompressPhoto(true);window.scrollTo({top:0,behavior:'smooth'});}
  async function save(){const ok=await action(async()=>{
-   const path=photo?await uploadPhoto(photo,'occurrences'):null;
+   const path=photo?await uploadPhoto(photo,'occurrences',{compress:compressPhoto}):null;
    const values={category,happened_at:spInputToISO(happened),description:description.trim(),generate_pending:pending,photo_path:path||edit?.photo_path||null};
    if(edit){const {data:updated,error}=await supabase.from('occurrences').update(values).eq('id',edit.id).eq('revision',edit.revision).select('id');if(error)throw error;if(!updated?.length)throw new Error('Ocorrência alterada por outro operador. Confira os dados atuais.');}
    else{const {error}=await supabase.from('occurrences').insert({...values,shift_id:shift.id});if(error)throw error;}
@@ -104,7 +104,7 @@ export function OccurrencesScreen(props:ScreenProps){
    <div className="form-grid"><label>Categoria<select value={category} onChange={e=>setCategory(e.target.value)}>{OCCURRENCE_CATEGORIES.map(x=><option key={x}>{x}</option>)}</select></label>
     <label>Data e hora da ocorrência<input type="datetime-local" value={happened} onChange={e=>setHappened(e.target.value)}/></label></div>
    <label>Descrição obrigatória<textarea rows={4} value={description} onChange={e=>setDescription(e.target.value)} placeholder="O que aconteceu? Informe o essencial."/></label>
-   <div className="two-controls"><label className="file-label"><Camera size={16}/>{photo?photo.name:'Fotografia opcional'}<input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={e=>setPhoto(e.target.files?.[0]||null)}/></label><label className="check-inline"><input type="checkbox" checked={pending} onChange={e=>setPending(e.target.checked)}/> Gerar pendência para o próximo turno</label></div>
+   <div className="two-controls"><label className="file-label"><Camera size={16}/>{photo?photo.name:'Fotografia opcional'}<input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={e=>setPhoto(e.target.files?.[0]||null)}/></label><label className="check-inline"><input type="checkbox" checked={pending} onChange={e=>setPending(e.target.checked)}/> Gerar pendência para o próximo turno</label></div>{photo&&<label className="check-inline"><input type="checkbox" checked={compressPhoto} onChange={e=>setCompressPhoto(e.target.checked)}/> Comprimir foto para economizar espaço (recomendado)</label>}
    <div className="action-row"><Button disabled={busy||description.trim().length<3||!spInputToISO(happened)} onClick={save}><Upload size={16}/> {edit?"Salvar edição":"Registrar ocorrência"}</Button>{edit&&<Button variant="outline" onClick={reset}>Cancelar</Button>}</div>
   </Panel>}
   <Panel title="Ocorrências do turno" sub="Ordenadas pela data e horário do acontecimento.">

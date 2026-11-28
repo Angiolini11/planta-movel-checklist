@@ -1,35 +1,27 @@
-# Planta Móvel — Atualização V5.3: compressão de fotos dos registros
+# Planta Móvel — atualização V5.4: escolher comprimir a foto
 
-Esta atualização só muda o envio de fotografias anexadas a **anomalias do checklist** e **ocorrências gerais**. As fotos oficiais dos equipamentos QJ341, QH441 e QA452 continuam intocadas, sem compressão, redimensionamento ou substituição.
+Esta atualização acrescenta uma escolha **por fotografia** ao cadastrar anomalias no checklist e ocorrências gerais.
 
-## Como instalar no GitHub
+- **Marcada (padrão):** `Comprimir foto para economizar espaço (recomendado)`. O navegador tenta converter a imagem para WebP (qualidade 82%, lado maior de até 1600 pixels), usando o original se não houver economia de espaço ou se a conversão falhar.
+- **Desmarcada:** a fotografia é enviada sem compressão, no tamanho e formato originais, até o limite de 10 MB por arquivo.
+- As fotos oficiais QJ341, QH441 e QA452 **não são comprimidas**.
+- O PDF resumido continua **sem fotografias**.
+- A opção aparece apenas quando uma nova fotografia é escolhida; ao criar outra ocorrência ela volta a ser marcada.
 
-1. Extraia este ZIP.
-2. No repositório `planta-movel-checklist` → **Add file → Upload files**, envie **os dois arquivos da pasta `src/lib`**, preservando os caminhos:
-   - `src/lib/photoCompression.ts` (arquivo novo)
-   - `src/lib/supabase.ts` (substitui o anterior)
-3. Recomenda-se enviar também `tests/photoCompression.test.ts` (opcional, apenas para testes).
-4. Clique em **Commit changes** e confirme se as etapas **Build** e **Deploy** ficam verdes em **Actions**.
-5. Acesse o site atualizado (Ctrl+F5 no computador) e teste com **uma foto fictícia** em uma ocorrência ou anomalia.
+## Instalação no GitHub
 
-**Não execute SQL e não altere o Supabase.** As fotos antigas não serão processadas retroativamente.
+No repositório `planta-movel-checklist`, substitua/adicione estes arquivos nos mesmos caminhos:
 
-## Como funciona
+- `src/lib/supabase.ts`
+- `src/lib/photoCompression.ts`
+- `src/lib/errorMessages.ts` (incluso para evitar erro de compilação se ainda faltar)
+- `src/screens/Modules.tsx`
+- `src/screens/Operations.tsx`
 
-- O navegador reduz a dimensão maior da fotografia a **no máximo 1600 px** e tenta converter para **WebP com qualidade 82%**.
-- Mantém a proporção original e não corta as bordas.
-- Só envia o arquivo WebP se o resultado tiver **menos bytes** que a foto original.
-- Se a conversão falhar ou não for suportada, envia o arquivo original, respeitando o limite existente de **10 MB** e os formatos JPEG/PNG/WebP.
-- A economia varia com o conteúdo e o tamanho da imagem. Fotos já pequenas podem não diminuir.
-- O relatório **PDF resumido** permanece sem fotos anexadas. Não há mudança na geração de PDF.
-- O arquivo original do usuário não é alterado no celular/PC.
+`tests/photoUploadChoice.test.ts` é opcional para execução dos testes. Envie todos os arquivos via **Add file → Upload files**, mantendo a estrutura de pastas, e clique em **Commit changes**. Verifique na aba **Actions** se Build e Deploy ficam verdes, depois atualize o site com Ctrl+F5.
+
+Não é necessário rodar SQL nem modificar variáveis do Supabase. Os registros e as fotos existentes não são alterados.
 
 ## Testes
 
-- Foram aprovados **34 testes automatizados**, incluindo quatro novos testes da otimização.
-- A verificação isolada de tipagem do compressor passou.
-- A compilação completa do React e o upload no Supabase ainda precisam ser confirmados no GitHub e no navegador.
-
-## Importante
-
-Esta é uma otimização de armazenamento para a **versão piloto**. Para dados reais da operação, é importante validar se a resolução final preserva detalhes relevantes das anomalias e aprovar o procedimento com a empresa.
+Foram executados 6 testes relacionados à compressão e escolha, todos aprovados, e os arquivos TypeScript/TSX alterados passaram pela verificação de sintaxe. Ainda não foi possível confirmar a compilação completa e o upload real no Supabase neste ambiente; confirme no GitHub após o commit.
