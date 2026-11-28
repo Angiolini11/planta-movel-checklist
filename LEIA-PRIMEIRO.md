@@ -1,23 +1,35 @@
-# Atualização V5.2 — Fotografias padronizadas
+# Planta Móvel — Atualização V5.3: compressão de fotos dos registros
 
-Esta atualização modifica somente a apresentação das fotografias dos três módulos no painel. Não altera os dados, o checklist, a autenticação nem as configurações do Supabase.
+Esta atualização só muda o envio de fotografias anexadas a **anomalias do checklist** e **ocorrências gerais**. As fotos oficiais dos equipamentos QJ341, QH441 e QA452 continuam intocadas, sem compressão, redimensionamento ou substituição.
 
-## O que foi corrigido
+## Como instalar no GitHub
 
-- Os três cartões usam área de fotografia na mesma proporção **16:9**, em computadores e celulares.
-- As fotografias do pacote foram ajustadas para **1200 × 675 px**, sem esticar nem cortar o equipamento, com bordas discretas preenchidas pelo fundo desfocado.
-- Fotografias substituídas posteriormente pelo Configurador também são mostradas em um quadro 16:9, com ajuste centralizado (`object-fit: cover`). Imagens muito largas ou altas podem sofrer pequenos cortes nas bordas; para preservar tudo, envie preferencialmente fotos já em 16:9.
-- O texto e os botões dos cartões permanecem como estavam.
+1. Extraia este ZIP.
+2. No repositório `planta-movel-checklist` → **Add file → Upload files**, envie **os dois arquivos da pasta `src/lib`**, preservando os caminhos:
+   - `src/lib/photoCompression.ts` (arquivo novo)
+   - `src/lib/supabase.ts` (substitui o anterior)
+3. Recomenda-se enviar também `tests/photoCompression.test.ts` (opcional, apenas para testes).
+4. Clique em **Commit changes** e confirme se as etapas **Build** e **Deploy** ficam verdes em **Actions**.
+5. Acesse o site atualizado (Ctrl+F5 no computador) e teste com **uma foto fictícia** em uma ocorrência ou anomalia.
 
-## Instalar no GitHub
+**Não execute SQL e não altere o Supabase.** As fotos antigas não serão processadas retroativamente.
 
-1. Extraia o arquivo ZIP.
-2. No repositório `Angiolini11/planta-movel-checklist`, envie os arquivos mantendo exatamente os caminhos abaixo, substituindo os existentes:
-   - `src/style.css`
-   - `public/equipment/qj341.jpg`
-   - `public/equipment/qh441.jpg`
-   - `public/equipment/qa452.jpg`
-3. Faça **Commit changes** e confira se os passos **build** e **deploy** ficam verdes na aba **Actions**.
-4. Abra `https://angiolini11.github.io/planta-movel-checklist/` e pressione `Ctrl + F5` (ou atualize no celular).
+## Como funciona
 
-**Importante:** se você já substituiu as imagens pela área de Configurações, essas imagens armazenadas no Supabase têm prioridade sobre as imagens locais do pacote. O CSS padroniza o quadro mesmo assim, mas não modifica as fotos que estão armazenadas no Supabase. Não precisa executar SQL.
+- O navegador reduz a dimensão maior da fotografia a **no máximo 1600 px** e tenta converter para **WebP com qualidade 82%**.
+- Mantém a proporção original e não corta as bordas.
+- Só envia o arquivo WebP se o resultado tiver **menos bytes** que a foto original.
+- Se a conversão falhar ou não for suportada, envia o arquivo original, respeitando o limite existente de **10 MB** e os formatos JPEG/PNG/WebP.
+- A economia varia com o conteúdo e o tamanho da imagem. Fotos já pequenas podem não diminuir.
+- O relatório **PDF resumido** permanece sem fotos anexadas. Não há mudança na geração de PDF.
+- O arquivo original do usuário não é alterado no celular/PC.
+
+## Testes
+
+- Foram aprovados **34 testes automatizados**, incluindo quatro novos testes da otimização.
+- A verificação isolada de tipagem do compressor passou.
+- A compilação completa do React e o upload no Supabase ainda precisam ser confirmados no GitHub e no navegador.
+
+## Importante
+
+Esta é uma otimização de armazenamento para a **versão piloto**. Para dados reais da operação, é importante validar se a resolução final preserva detalhes relevantes das anomalias e aprovar o procedimento com a empresa.
