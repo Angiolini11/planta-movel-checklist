@@ -45,8 +45,25 @@
 @media(min-width:1020px){.sidebar{display:none}.desktop-nav{display:block}.workspace{margin-left:0;padding-bottom:24px}.workspace-inner{max-width:1270px;padding:0 23px}.module-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:699px){.dashboard-welcome{padding:15px}.welcome-icon{width:41px;height:41px}.welcome-icon svg{width:26px}.overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.record-tabs button{gap:5px;font-size:.71rem}.record-tabs button svg{width:16px}.shift-date-label{font-size:.75rem}.simple-shift-toolbar{gap:10px}.shift-edit-toggle{min-height:34px;padding:7px 11px}.simple-shift-toolbar>.shift-controls{padding:11px}.simple-shift-toolbar .shift-controls>label{min-width:100%;flex:1}.simple-links{gap:8px}}
 
-/* Fotos inteiras no enquadramento, inclusive as adicionadas pelo Configurador */
-.module-photo>img{object-fit:contain;background:#3c464c}
+/* V5.2 — Fotos de equipamentos padronizadas no formato 16:9.
+   O mesmo enquadramento vale para fotos locais e substituições pelo Configurador. */
+.module-photo{
+  width:100%;
+  height:auto;
+  aspect-ratio:16 / 9;
+  overflow:hidden;
+  background:#3c464c;
+  flex-shrink:0;
+}
+.module-photo > img{
+  display:block;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  object-position:center;
+  background:#3c464c;
+}
+/* A fotografia de detalhe continua completa, sem cortes. */
 .module-detail-hero img{object-fit:contain;background:#394248}
 
 .production-times{margin:14px 0 4px}.production-times-hint{font-size:.76rem;line-height:1.5;margin:5px 0 14px}

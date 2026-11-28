@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450">
+<defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#758185"/><stop offset="1" stop-color="#3b454b"/></linearGradient><linearGradient id="deck" x2="0" y2="1"><stop stop-color="#e8ecea"/><stop offset="1" stop-color="#a3adae"/></linearGradient></defs>
+<rect width="800" height="450" fill="url(#bg)"/><g opacity=".15" stroke="#e4e9e9"><path d="M0 80h800M0 180h800M0 280h800M0 380h800"/><path d="M120 0v450M310 0v450M500 0v450M690 0v450"/></g>
+<g fill="#263136"><rect x="190" y="315" width="393" height="42" rx="21"/><circle cx="240" cy="336" r="27"/><circle cx="540" cy="336" r="27"/></g><g fill="#7d898b"><circle cx="240" cy="336" r="11"/><circle cx="540" cy="336" r="11"/></g>
+<path d="m262 144 280-51 32 126-281 50z" fill="url(#deck)" stroke="#536469" stroke-width="9"/><path d="m276 180 280-51m-270 91 279-50" stroke="#b6423d" stroke-width="13"/><path d="m296 263 269-45" stroke="#67777d" stroke-width="10"/>
+<g fill="none" stroke="#ced5d3" stroke-width="9"><path d="m269 268-40 46m330-94 25 95m-220-63-11 63m100-79 14 79"/><path d="m543 98 76 20 60 150"/></g><path d="m565 121 156 104-10 24-155-83" fill="#dbe0dd" stroke="#59676a" stroke-width="5"/><path d="m201 187-120 97 17 21 145-89" fill="#e2e6e4" stroke="#647074" stroke-width="5"/>
+<text x="39" y="414" font-family="sans-serif" font-size="18" fill="#f4f5f4">ILUSTRAÇÃO PROVISÓRIA · NÃO OFICIAL</text>
+</svg>

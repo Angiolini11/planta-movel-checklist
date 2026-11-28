@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450">
+<defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#7b858b"/><stop offset="1" stop-color="#3b454b"/></linearGradient><linearGradient id="body" x2="0" y2="1"><stop stop-color="#edf0ef"/><stop offset="1" stop-color="#9aa6a8"/></linearGradient></defs>
+<rect width="800" height="450" fill="url(#bg)"/><g opacity=".15" stroke="#e4e9e9"><path d="M0 80h800M0 180h800M0 280h800M0 380h800"/><path d="M120 0v450M310 0v450M500 0v450M690 0v450"/></g>
+<g fill="#273237"><rect x="170" y="309" width="430" height="48" rx="23"/><circle cx="222" cy="333" r="29"/><circle cx="555" cy="333" r="29"/></g><g fill="#7d8a8d"><circle cx="222" cy="333" r="12"/><circle cx="555" cy="333" r="12"/></g>
+<path d="M251 269h350l-21 45H230z" fill="#d2d9d7" stroke="#637074" stroke-width="6"/>
+<path d="M284 159h203l36 110H258z" fill="url(#body)" stroke="#607074" stroke-width="8"/><path d="M306 173h152l38 89H278z" fill="#b6423d"/><path d="M356 169 345 92h83l-12 77" fill="#e4e7e5" stroke="#536064" stroke-width="6"/>
+<ellipse cx="386" cy="96" rx="68" ry="22" fill="#3c494e" stroke="#eef0ee" stroke-width="8"/><path d="M472 213 676 275l-13 26-184-44" fill="#d4d9d8" stroke="#637074" stroke-width="6"/>
+<path d="M245 305v-77h-44v77m318 0v-47h45v47" stroke="#c3cbca" stroke-width="10" fill="none"/>
+<text x="39" y="414" font-family="sans-serif" font-size="18" fill="#f4f5f4">ILUSTRAÇÃO PROVISÓRIA · NÃO OFICIAL</text>
+</svg>
