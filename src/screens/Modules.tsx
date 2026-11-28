@@ -4,6 +4,7 @@ import {ANSWERS,CONDITIONS,MODULES,QUESTIONS,type ModuleCode} from '../lib/catal
 import {supabase,uploadPhoto} from '../lib/supabase';
 import {Panel,Pill,Photo,Stamp,Empty,Button} from '../components/Shared';
 import {formatWhen} from '../lib/time';
+import {getPendingIndexes,validateChecklistDraft} from '../lib/checklistDraft';
 import type {ScreenProps} from './common';
 import type {Hourmeter,ModuleNote} from '../lib/types';
 import {annulRecord,RecordControls} from '../components/RecordControls';
@@ -39,12 +40,13 @@ export function ModuleScreen({code,images,...props}:ScreenProps&{code:ModuleCode
  const [conditionEdited,setConditionEdited]=useState(false);
  const [conditionBaseRevision,setConditionBaseRevision]=useState<number|null>(null);
  const [drafts,setDrafts]=useState<Record<number,Draft>>({});
+ const [saveMessage,setSaveMessage]=useState('');
  const [note,setNote]=useState('');
  const [editNote,setEditNote]=useState<ModuleNote|null>(null);
  const [editMeter,setEditMeter]=useState<Hourmeter|null>(null);
  const [meterType,setMeterType]=useState<'inicial'|'final'>('inicial');
  const [meterValue,setMeterValue]=useState('');
- useEffect(()=>{setCondition(state?.condition||'');setConditionReason(state?.reason||'');setConditionEdited(false);setConditionBaseRevision(null);setDrafts({});setNote('');setEditMeter(null);setEditNote(null);},[code,shift.id]);
+ useEffect(()=>{setCondition(state?.condition||'');setConditionReason(state?.reason||'');setConditionEdited(false);setConditionBaseRevision(null);setDrafts({});setSaveMessage('');setNote('');setEditMeter(null);setEditNote(null);},[code,shift.id]);
  useEffect(()=>{if(!conditionEdited){setCondition(state?.condition||'');setConditionReason(state?.reason||'');}},[state?.revision,state?.id,state?.condition,state?.reason,conditionEdited]);
  function changeConditionDraft(field:'condition'|'reason',value:string){
   if(!conditionEdited){setConditionBaseRevision(state?.revision??null);setConditionEdited(true);}
@@ -54,10 +56,14 @@ export function ModuleScreen({code,images,...props}:ScreenProps&{code:ModuleCode
  const responses=data.answers.filter(r=>r.module_code===code);
  const answered=applicable.filter(n=>responses.some(r=>r.item_index===n)).length;
  const progress=moduleProgress(code,data);
+ const pendingIndexes=getPendingIndexes(drafts,applicable);
+ const previewed=applicable.filter(i=>drafts[i]?.status||responses.some(r=>r.item_index===i)).length;
+ const invalidDrafts=pendingIndexes.filter(i=>validateChecklistDraft(drafts[i].status,drafts[i].detail));
  const meters=data.meters.filter(r=>r.module_code===code).sort((a,b)=>b.created_at.localeCompare(a.created_at));
  const initial=meters.find(x=>x.reading_type==='inicial');const final=meters.find(x=>x.reading_type==='final');
  const diff=initial&&final?Number(final.value)-Number(initial.value):null;
  function edit(index:number,partial:Partial<Draft>){
+  setSaveMessage('');
   const existing=responses.find(r=>r.item_index===index);
   setDrafts(old=>{
    const current:Draft=old[index]??{
@@ -80,18 +86,50 @@ export function ModuleScreen({code,images,...props}:ScreenProps&{code:ModuleCode
   },'Condição do equipamento atualizada.');
   if(okay){setConditionEdited(false);setConditionBaseRevision(null);}
  }
- async function saveAnswer(index:number,status:string,detail:string,photo:File|null,baseRevision:number|null){
-  if(!canEdit||!state||!status)return;
-  if(status!=='conforme'&&detail.trim().length<3)return;
+ async function saveChecklist(){
+  if(!canEdit||!state||busy||!pendingIndexes.length)return;
+  const invalidIndex=pendingIndexes.find(i=>validateChecklistDraft(drafts[i].status,drafts[i].detail));
+  if(invalidIndex!==undefined){
+   setSaveMessage(`Complete a descrição ou justificativa do item ${String(invalidIndex).padStart(2,'0')} antes de salvar.`);
+   document.getElementById(`check-item-${code}-${invalidIndex}`)?.scrollIntoView({behavior:'smooth',block:'center'});
+   return;
+  }
+  setSaveMessage('');
+  const total=pendingIndexes.length;
   const okay=await action(async()=>{
+   // Grava apenas as respostas alteradas. O progresso só aumenta depois da confirmação do banco.
+   for(const index of pendingIndexes){
+    const draft=drafts[index];
     const old=responses.find(r=>r.item_index===index);
-    if((old?.revision??null)!==baseRevision)throw new Error('A resposta mudou desde que você começou a editar. Confira os dados atualizados.');
-    const path=photo?await uploadPhoto(photo,'anomalies'):old?.photo_path||null;
-    const values={status,detail:status==='conforme'?null:detail.trim(),photo_path:status==='anomalia'?path:null};
-    if(old){const {data:updated,error}=await supabase.from('checklist_responses').update(values).eq('id',old.id).eq('revision',baseRevision).select('id');if(error)throw error;if(!updated?.length)throw new Error('Conflito: outra pessoa alterou esta resposta. Confira os dados antes de repetir.');}
-    else{const {error}=await supabase.from('checklist_responses').insert({...values,shift_id:shift.id,module_code:code,item_index:index});if(error)throw error;}
-  },`Item ${index} salvo.`);
-  if(okay)setDrafts(prev=>{const next={...prev};delete next[index];return next;});
+    if((old?.revision??null)!==draft.baseRevision){
+     throw new Error(`Item ${index}: outra pessoa alterou esta resposta. Confira os dados atualizados antes de salvar.`);
+    }
+    try{
+     const path=draft.status==='anomalia'
+      ? (draft.photo?await uploadPhoto(draft.photo,'anomalies'):(old?.status==='anomalia'?old.photo_path:null))
+      :null;
+     const values={status:draft.status,detail:draft.status==='conforme'?null:draft.detail.trim(),photo_path:path};
+     if(old){
+      const {data:updated,error}=await supabase.from('checklist_responses').update(values)
+       .eq('id',old.id).eq('revision',draft.baseRevision).select('id');
+      if(error)throw error;
+      if(!updated?.length)throw new Error('a resposta foi alterada por outro operador. Atualize e confira.');
+     }else{
+      const {error}=await supabase.from('checklist_responses').insert({...values,shift_id:shift.id,module_code:code,item_index:index});
+      if(error)throw error;
+     }
+     // Se outra seleção tiver sido feita durante a operação, não apaga o novo rascunho.
+     setDrafts(prev=>{
+      if(prev[index]!==draft)return prev;
+      const next={...prev};delete next[index];return next;
+     });
+    }catch(error){
+     throw new Error(`Falha ao salvar o item ${String(index).padStart(2,'0')}: ${error instanceof Error?error.message:String(error)}. As respostas gravadas anteriormente foram mantidas.`);
+    }
+   }
+  },`${total} ${total===1?'resposta salva':'respostas salvas'} no Supabase.`);
+  if(okay)setSaveMessage('Gravação concluída. Confira o progresso; se não atualizar, use o botão Atualizar no cabeçalho.');
+  else setSaveMessage('Não foi possível confirmar todas as respostas. Confira a mensagem de erro e o progresso atualizado; itens já gravados foram preservados.');
  }
  async function saveMeter(){
   const parsed=Number(meterValue.replace(',','.'));
@@ -122,26 +160,38 @@ export function ModuleScreen({code,images,...props}:ScreenProps&{code:ModuleCode
    {state&&<div className="tiny-separator"><Stamp name={state.updated_by_name} date={state.updated_at}/></div>}
    {state&&state.condition!=='em_operacao'&&<p className="info-line"><Info size={16}/> Checklist adaptado. As verificações de segurança aplicáveis continuam visíveis. Caso o módulo volte a operar, registre a mudança e faça as verificações exigidas antes do uso.</p>}
   </Panel>
-  <Panel title="Inspeção do módulo" sub="As orientações são preliminares; siga os procedimentos e bloqueios da empresa." aside={<strong className="counter">{answered}/{applicable.length}</strong>}>
+  <Panel title="Inspeção do módulo" sub="Marque as respostas e clique em Salvar checklist ao final. O progresso mostra somente o que foi gravado no Supabase." aside={<strong className="counter">{answered}/{applicable.length}</strong>}>
    <div className="progress-track large"><div style={{width:`${Math.round(answered/applicable.length*100)}%`}}/></div>
    {!state&&<p className="info-line"><ShieldAlert size={16}/> Registre a condição do equipamento para ajustar as verificações aplicáveis.</p>}
+   {!canEdit&&<p className="checklist-save-hint"><ShieldAlert size={16}/> Este checklist está em modo de consulta. Para registrar respostas, abra o turno atual e confirme que ele está aberto e que você participa dele.</p>}
+   {canEdit&&<p className="checklist-save-hint"><Info size={16}/> Selecionadas: {previewed}/{applicable.length} · Gravadas: {answered}/{applicable.length}. As escolhas só serão compartilhadas depois de clicar em <strong>Salvar checklist</strong>.</p>}
    <div className="question-list">{QUESTIONS[code].filter((_,i)=>applicable.includes(i+1)).map((q,j)=>{
     const i=QUESTIONS[code].indexOf(q)+1;
     const saved=responses.find(a=>a.item_index===i);
     const d=drafts[i];const val=d?.status??saved?.status??'';const detail=d?.detail??saved?.detail??'';
-    return <article key={i} className={`question-card ${val==='anomalia'?'question-alert':''}`}>
-     <div className="question-head"><span className="question-number">{String(i).padStart(2,'0')}</span><div className="question-title"><h3>{q.title}</h3><details className="tip"><summary><Info size={14}/> O que verificar</summary><p>{q.help}</p></details></div>{saved&&<CheckCircle2 className="saved-icon" size={17}/>}</div>
+    return <article id={`check-item-${code}-${i}`} key={i} className={`question-card ${val==='anomalia'?'question-alert':''}`}>
+     <div className="question-head"><span className="question-number">{String(i).padStart(2,'0')}</span><div className="question-title"><h3>{q.title}</h3><details className="tip"><summary><Info size={14}/> O que verificar</summary><p>{q.help}</p></details></div>{d?.status?<span className="answer-pending">Não salvo</span>:saved&&<CheckCircle2 className="saved-icon" size={17}/>}</div>
      <div className="answer-grid">{ANSWERS.map(opt=><button key={opt.value} type="button" disabled={!canEdit||busy||!state} className={`answer-btn answer-${opt.value} ${val===opt.value?'selected':''}`} onClick={()=>{
        const base=d?.baseRevision??saved?.revision??null;
        edit(i,{status:opt.value,baseRevision:base});
-       if(opt.value==='conforme')void saveAnswer(i,'conforme','',null,base);
+       // Não salvar automaticamente: respostas serão confirmadas pelo botão final.
      }}>{opt.label}</button>)}</div>
      {val&&val!=='conforme'&&<div className="answer-detail"><label>{val==='anomalia'?'Descrição obrigatória da anomalia':'Justificativa obrigatória'}<textarea rows={2} disabled={!canEdit} placeholder="Descreva de forma objetiva..." value={detail} onChange={e=>edit(i,{detail:e.target.value})}/></label>
       {val==='anomalia'&&<><label className="file-label"><Upload size={15}/> {d?.photo?.name||'Adicionar fotografia (opcional)'}<input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" disabled={!canEdit} onChange={e=>edit(i,{photo:e.target.files?.[0]||null})}/></label>{saved?.photo_path&&<Photo path={saved.photo_path} small/>}</>}
-      {canEdit&&<Button disabled={busy||detail.trim().length<3} onClick={()=>saveAnswer(i,val,detail,d?.photo||null,d?.baseRevision??saved?.revision??null)}><Save size={15}/> Salvar resposta</Button>}</div>}
-     {saved&&<div className="question-foot"><Stamp date={saved.updated_at}/>{saved.revision>1&&<span className="edit-flag">Editado</span>}{canEdit&&<button type="button" className="small-link" onClick={()=>{void annulRecord('checklist_responses',saved.id,saved.revision,action).then(ok=>{if(ok)setDrafts(old=>{const next={...old};delete next[i];return next;});});}}>Anular resposta</button>}</div>}
+      {d?.status&&detail.trim().length<3&&<span className="checklist-field-warning">Preencha ao menos 3 caracteres para salvar este item.</span>}</div>}
+     {saved&&!d&&<div className="question-foot"><Stamp date={saved.updated_at}/>{saved.revision>1&&<span className="edit-flag">Editado</span>}{canEdit&&<button type="button" className="small-link" onClick={()=>{void annulRecord('checklist_responses',saved.id,saved.revision,action).then(ok=>{if(ok)setDrafts(old=>{const next={...old};delete next[i];return next;});});}}>Anular resposta</button>}</div>}
     </article>;
    })}</div>
+   <div className="checklist-save-bar" role="status" aria-live="polite">
+    <div className="checklist-save-summary">
+     <strong>{pendingIndexes.length>0?`${pendingIndexes.length} ${pendingIndexes.length===1?'resposta aguardando':'respostas aguardando'} salvamento`:answered===applicable.length?'Checklist gravado':'Nenhuma alteração pendente'}</strong>
+     <span>{answered}/{applicable.length} respostas confirmadas pelo Supabase{invalidDrafts.length>0?` · ${invalidDrafts.length} justificativa(s) incompleta(s)`:''}</span>
+    </div>
+    {canEdit&&<Button className="checklist-save-button" onClick={saveChecklist} disabled={busy||!state||pendingIndexes.length===0}>
+     <Save size={17}/> {busy?'Salvando...':`Salvar checklist${pendingIndexes.length?` (${pendingIndexes.length})`:''}`}
+    </Button>}
+   </div>
+   {saveMessage&&<p className="checklist-save-message">{saveMessage}</p>}
    <p className="safety-note"><ShieldAlert size={16}/> O checklist registra observações. Não significa liberação operacional nem substitui os procedimentos internos de segurança.</p>
   </Panel>
   <div className="two-col">

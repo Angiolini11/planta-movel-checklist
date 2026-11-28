@@ -131,7 +131,12 @@ function Shell(){
   if(busy)return false;
   setBusy(true);
   try{await fn();notify(message);try{await refresh();}catch{notify('Registro salvo, mas não foi possível atualizar a tela. Use Atualizar.',true);}return true;}
-  catch(e){notify(niceError(e),true);return false;}
+  catch(e){
+   notify(niceError(e),true);
+   // Se parte de um lote foi gravada antes da falha, atualize o painel sem esconder o erro.
+   try{await refresh();}catch{ /* mantém o alerta original; o usuário pode atualizar manualmente */ }
+   return false;
+  }
   finally{setBusy(false);}
  }
  const current=getCurrentShiftKey();

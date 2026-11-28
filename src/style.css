@@ -50,3 +50,16 @@
 .module-detail-hero img{object-fit:contain;background:#394248}
 
 .production-times{margin:14px 0 4px}.production-times-hint{font-size:.76rem;line-height:1.5;margin:5px 0 14px}
+
+/* V5: salvamento explícito do checklist, com feedback sobre o que foi gravado. */
+.checklist-save-hint{display:flex;align-items:flex-start;gap:9px;padding:11px 13px;margin:0 0 16px;border-radius:8px;background:rgba(117,172,199,.1);border:1px solid rgba(117,172,199,.3);color:#d8e5ec;font-size:.77rem;line-height:1.55}
+.checklist-save-hint svg{flex:none;margin-top:2px;color:#c5dce7}
+.answer-pending{display:inline-flex;align-items:center;white-space:nowrap;padding:4px 7px;border-radius:6px;background:rgba(237,185,91,.13);border:1px solid rgba(237,185,91,.3);color:#f5d7a1;font-size:.65rem;font-weight:750}
+.checklist-field-warning{display:block;color:#f4c6a0;font-size:.72rem;margin-top:7px}
+.checklist-save-bar{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap;margin-top:18px;padding:17px;border:1px solid rgba(220,156,148,.33);border-radius:9px;background:rgba(182,66,61,.13)}
+.checklist-save-summary{display:flex;flex-direction:column;gap:5px;flex:1;min-width:205px}
+.checklist-save-summary strong{font-size:.88rem;color:#f3f4f5}
+.checklist-save-summary span{font-size:.72rem;line-height:1.5;color:#c7d0d3}
+.checklist-save-bar .btn{margin:0;min-width:195px}
+.checklist-save-message{color:#f2d1bd;background:rgba(190,91,75,.14);border:1px solid rgba(238,149,135,.4);padding:11px 13px;border-radius:7px;margin:11px 0 0;font-size:.77rem;line-height:1.55}
+@media(max-width:699px){.checklist-save-bar{padding:13px}.checklist-save-bar .btn{width:100%;min-width:0;min-height:50px}.answer-pending{font-size:.61rem}}
