@@ -80,7 +80,7 @@ export function StopsScreen(props:ScreenProps){
     <label>Início · opcional<input type="datetime-local" value={start} onChange={e=>setStart(e.target.value)}/></label><label>Fim · opcional<input type="datetime-local" value={end} onChange={e=>setEnd(e.target.value)}/></label></div>
    {invalid&&<p className="error-box">Fim anterior ao início. Se a parada atravessou a meia-noite, informe a data correta do término.</p>}
    {!!start&&!!end&&mins!==null&&<p className="info-line"><Clock3 size={16}/> Duração calculada: <strong>{displayDuration(mins)}</strong></p>}
-   <label>Observações (opcionais)<textarea rows={3} value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Detalhes adicionais..."/></label>
+   <label>Serviço realizado / observações (opcional)<textarea rows={3} value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Ex.: substituição de grampos do primeiro deck, conferência e lubrificação dos componentes..."/></label>
    <div className="action-row"><Button onClick={save} disabled={busy||invalid||!reason.trim()}><Save size={16}/> {edit?'Salvar complementação':'Registrar parada'}</Button>{edit&&<Button variant="outline" onClick={reset}>Cancelar edição</Button>}</div>
   </Panel>}
   <Panel title="Paradas registradas" sub="Somente os registros atuais aparecem nesta lista.">

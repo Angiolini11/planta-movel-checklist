@@ -20,11 +20,12 @@ export function makePdf(shift:Shift,data:ShiftData){
  const lines=doc.splitTextToSize(`Operadores: ${names}`,W-margin*2);
  doc.text(lines,margin,43);
  let y=43+lines.length*4.5;
- const table=(head:string[],body:(string|number)[][])=>{
+ const table=(head:string[],body:(string|number)[][],widths?:number[])=>{
+   const columnStyles=widths?.reduce((result,width,index)=>{result[index]={cellWidth:width};return result;},{} as Record<number,{cellWidth:number}>);
    autoTable(doc,{startY:y+3,head:[head],body,margin:{left:margin,right:margin},theme:'grid',
-     styles:{fontSize:7.7,cellPadding:2.4,overflow:'linebreak',lineColor:[222,226,229]},
+     styles:{fontSize:7.7,cellPadding:2.4,overflow:'linebreak',lineColor:[222,226,229],valign:'top'},
      headStyles:{fillColor:dark,textColor:[255,255,255],fontStyle:'bold'},
-     alternateRowStyles:{fillColor:[248,249,249]}});
+     alternateRowStyles:{fillColor:[248,249,249]},columnStyles,showHead:'everyPage',pageBreak:'auto',rowPageBreak:'auto'});
    y=((doc as unknown as {lastAutoTable:{finalY:number}}).lastAutoTable?.finalY||y)+2;
  };
  const section=(title:string)=>{
@@ -45,17 +46,31 @@ export function makePdf(shift:Shift,data:ShiftData){
   data.production.slice(0,9).map(r=>[(r.material==='Outro'?r.other_material:r.material)||'',r.modules.join(' / '),productionPeriodLabel(r.starts_at,r.ends_at),money(r.tonnage)]):[['Nenhum registro','—','—','—']]);
  if(data.production.length){doc.setFontSize(8);doc.setTextColor(...dark);doc.text(`Soma dos registros com tonelagem: ${money(total)} t (sem duplicar por módulo).`,margin,y+2);y+=5;}
  if(data.production.length>9){doc.setFontSize(8);doc.text(`+ ${data.production.length-9} registro(s) adicional(is) disponíveis no sistema.`,margin,y+2);y+=5;}
- section('Paradas e ocorrências');
- const events=[
-  ...data.stops.filter(s=>!s.generate_pending||!data.issues.some(i=>i.origin==='parada'&&i.origin_id===s.id&&i.status!=='resolvida')).map(s=>({time:s.starts_at||s.created_at,kind:`Parada · ${s.affected}`,detail:`${s.reason} · ${displayDuration(durationMins(s.starts_at,s.ends_at))}`})),
-  ...data.occurrences.filter(o=>!o.generate_pending||!data.issues.some(i=>i.origin==='ocorrencia'&&i.origin_id===o.id&&i.status!=='resolvida')).map(o=>({time:o.happened_at,kind:o.category,detail:o.description}))
- ].sort((a,b)=>a.time.localeCompare(b.time));
- table(['Horário','Tipo','Resumo'],events.length?events.slice(0,8).map(e=>[formatWhen(e.time),e.kind,cut(e.detail,85)]):[['—','Sem registros','—']]);
- if(events.length>8){doc.setFontSize(8);doc.setTextColor(...dark);doc.text(`+ ${events.length-8} registro(s) adicionais no histórico online.`,margin,y+2);y+=5;}
+ // Mostra TODOS os registros ativos, inclusive paradas com pendências abertas.
+ // O motivo da parada não descreve o trabalho realizado: a descrição vem de notes.
+ section('Paradas e manutenções');
+ const stops=[...data.stops].sort((a,b)=>(a.starts_at||a.created_at).localeCompare(b.starts_at||b.created_at));
+ table(['Início','Término','Módulo / motivo / duração','O que foi feito (observações)'],stops.length?
+  stops.map(s=>[
+   formatWhen(s.starts_at),
+   formatWhen(s.ends_at),
+   `${s.affected}\n${s.reason}\nDuração: ${displayDuration(durationMins(s.starts_at,s.ends_at))}`,
+   s.notes?.trim()||'Não informado pelo operador.'
+  ]):[['—','—','Nenhuma parada registrada','—']],[28,28,49,79]);
+ section('Ocorrências');
+ const occurrences=[...data.occurrences].sort((a,b)=>a.happened_at.localeCompare(b.happened_at));
+ table(['Horário','Tipo','Descrição do ocorrido'],occurrences.length?
+  occurrences.map(o=>[formatWhen(o.happened_at),o.category,o.description]):[['—','Sem registros','—']],[31,43,110]);
+ // Inclui TODAS as pendências abertas, com a descrição integral.
+ // O autoTable faz quebras de linha e acrescenta páginas se necessário.
  section('Pendências em aberto');
  const pending=data.issues.filter(i=>i.status!=='resolvida');
- table(['Origem','Situação','Descrição'],pending.length?pending.slice(0,7).map(i=>[i.origin==='parada'?'Parada':i.module_code||'Ocorrência',i.status==='aberta'?'Aberta':'Acompanhamento',cut(i.description,115)]):[['—','Nenhuma','—']]);
- if(pending.length>7){doc.setFontSize(8);doc.text(`+ ${pending.length-7} pendência(s) adicional(is) no sistema.`,margin,y+2);y+=5;}
+ table(['Origem','Situação','Descrição completa'],pending.length?
+  pending.map(i=>[
+   i.origin==='parada'?'Parada':i.module_code||'Ocorrência',
+   i.status==='aberta'?'Aberta':'Em acompanhamento',
+   i.description?.trim()||'Sem descrição informada.'
+  ]):[['—','Nenhuma','—']],[30,37,117]);
  section('Passagem e encerramento');
  const pass=[...data.handoverNotes.map(n=>n.body),shift.close_notes||''].filter(Boolean);
  const notes=pass.length?pass.map(t=>cut(t,170)).slice(-4).join('  •  '):'Sem observações de passagem.';
