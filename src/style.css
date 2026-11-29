@@ -115,3 +115,10 @@
   object-fit: cover;
   object-position: center;
 }
+
+
+/* V5.8 — identificação compartilhada da turma do turno (A/B/C/D) */
+.crew-selector{display:inline-flex;flex-direction:row;align-items:center;gap:9px;font-size:.74rem;white-space:nowrap;font-weight:720}
+.crew-selector select{width:auto;min-width:150px;max-width:205px;min-height:38px;padding:8px 28px 8px 11px;background:#464d52}
+.crew-selector select:disabled{opacity:.75;cursor:not-allowed}
+@media(max-width:699px){.crew-selector{flex:1 1 auto;justify-content:flex-start;white-space:normal}.crew-selector select{min-width:125px;max-width:190px;flex:1}}

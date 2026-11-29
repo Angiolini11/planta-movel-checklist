@@ -2,7 +2,7 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import type {Session} from '@supabase/supabase-js';
 import {Activity,AlertTriangle,Archive,ArrowRight,BarChart3,Bell,CheckCircle2,ChevronDown,ClipboardCheck,Clock3,Cloud,Download,Factory,FileClock,History,Home,KeyRound,LogIn,LogOut,Menu,MoreHorizontal,RefreshCw,Settings2,ShieldCheck,ShieldAlert,UserPlus,Users,X} from 'lucide-react';
 import {MODULES,type ModuleCode} from './lib/catalog';
-import {EMPTY_DATA,type Profile,type Shift,type ShiftData,type View} from './lib/types';
+import {EMPTY_DATA,type CrewLetter,type Profile,type Shift,type ShiftData,type View} from './lib/types';
 import {CONFIGURED,authAction,getPhotoUrl,niceError,supabase} from './lib/supabase';
 import {getImages,getShift,getShiftData} from './lib/data';
 import {formatDate,formatWhen,getCurrentShiftKey,isShiftEnded,shiftEnd} from './lib/time';
@@ -53,7 +53,7 @@ function Dashboard({profile,shift,data,images,onOpen,navigate}:{profile:Profile;
  const status=shift.status==='encerrado'?'Turno finalizado':isShiftEnded(shift)?'Prazo encerrado':'Turno ativo';
  return <div className="page-stack dashboard-simple">
   <div className="dashboard-welcome">
-   <div><span className="eyebrow">PAINEL DO TURNO · {status.toUpperCase()}</span><h1>Olá, {profile.full_name.split(' ')[0]}!</h1><p>Escolha um equipamento ou registre as atividades da equipe.</p></div>
+   <div><span className="eyebrow">PAINEL DO TURNO · {shift.crew_letter?`TURMA ${shift.crew_letter} · `:``}{status.toUpperCase()}</span><h1>Olá, {profile.full_name.split(' ')[0]}!</h1><p>Escolha um equipamento ou registre as atividades da equipe.</p></div>
    <span className="welcome-icon"><Factory size={32}/></span>
   </div>
   {issues.length>0&&<button className="alert-strip" onClick={()=>navigate('handover')}><AlertTriangle size={19}/><span><strong>{issues.length} pendência(s) em acompanhamento</strong><small>Consultar pendências na passagem de turno</small></span><ArrowRight size={18}/></button>}
@@ -141,6 +141,15 @@ function Shell(){
   }
   finally{setBusy(false);}
  }
+ async function saveCrew(letter:CrewLetter){
+  if(!shift||!canEdit||busy)return;
+  await action(async()=>{
+   const {error}=await supabase.rpc('set_shift_crew_letter',{
+    p_shift_id:shift.id,p_letter:letter,p_expected_letter:shift.crew_letter??null
+   });
+   if(error)throw error;
+  },`Turma ${letter} registrada para este turno.`);
+ }
  const current=getCurrentShiftKey(clockNow);
  const selectedIsCurrent=date===current.date&&kind===current.kind;
  const isParticipant=!!shift&&data.participants.some(p=>p.operator_id===profile?.id);
@@ -165,7 +174,14 @@ function Shell(){
    <div className="topbar-right"><span className="top-date"><Cloud size={15}/> {connected?'CONECTADO':'CONEXÃO NÃO CONFIRMADA'}</span><button onClick={()=>void refresh().catch(e=>notify(niceError(e),true))} className="top-icon" title="Atualizar dados"><RefreshCw size={18} className={loading?'spin':''}/></button><span className="top-profile"><span className="mini-avatar">{profile.full_name.charAt(0)}</span><span>{profile.full_name.split(' ')[0]}<small>{profile.matricula}</small></span></span><button className="top-icon" onClick={()=>setExtra(v=>!v)} aria-label="Abrir menu de opções"><MoreHorizontal size={23}/></button></div></div></header>
   {extra&&<div className="extra-menu"><div className="extra-user"><strong>{profile.full_name}</strong><span>Matrícula {profile.matricula} · {profile.role==='configurador'?'Configurador':'Operador'}</span></div>{profile.role==='configurador'&&<button onClick={()=>go('settings')}><Settings2 size={17}/> Configurações</button>}<button onClick={goCurrent}><Clock3 size={17}/> Ir para turno atual</button><button onClick={logout}><LogOut size={17}/> Sair do sistema</button></div>}
   <nav className="desktop-nav" aria-label="Navegação principal"><div className="desktop-nav-inner">{NAV.map(([id,label,icon])=><button key={id} onClick={()=>go(id)} className={(view===id||(id==='modules'&&view==='module')||(id==='production'&&['stops','occurrences'].includes(view)))?'active':''}>{icon}<span>{label}</span></button>)}</div></nav>
-  <div className="workspace"><div className="workspace-inner"><div className="shift-toolbar simple-shift-toolbar"><div className="shift-current"><span className="shift-date-label"><Clock3 size={16}/> {formatDate(date)} · {kind==='diurno'?'Diurno (07h–19h)':'Noturno (19h–07h)'}</span><Pill text={!shift?'Sem registro':shift.status==='encerrado'?'Encerrado':isShiftEnded(shift)?'Prazo encerrado':'Em andamento'} kind={shift?.status==='encerrado'?'good':shift&&isShiftEnded(shift)?'warn':'blue'}/></div><button type="button" className="shift-edit-toggle" aria-expanded={shiftSelectorOpen} onClick={()=>setShiftSelectorOpen(v=>!v)}>{shiftSelectorOpen?'Fechar':'Alterar data / turno'} <ChevronDown size={16}/></button>{shiftSelectorOpen&&<div className="shift-controls"><label>Data de referência<input type="date" value={date} onChange={e=>setDate(e.target.value)}/></label><label>Turno<select value={kind} onChange={e=>setKind(e.target.value as 'diurno'|'noturno')}><option value="diurno">Diurno · 07h às 19h</option><option value="noturno">Noturno · 19h às 07h</option></select></label><button className="shift-current-button" type="button" onClick={goCurrent}>Ir para turno atual</button></div>}</div>
+  <div className="workspace"><div className="workspace-inner"><div className="shift-toolbar simple-shift-toolbar"><div className="shift-current"><span className="shift-date-label"><Clock3 size={16}/> {formatDate(date)} · {kind==='diurno'?'Diurno (07h–19h)':'Noturno (19h–07h)'}</span><Pill text={!shift?'Sem registro':shift.status==='encerrado'?'Encerrado':isShiftEnded(shift)?'Prazo encerrado':'Em andamento'} kind={shift?.status==='encerrado'?'good':shift&&isShiftEnded(shift)?'warn':'blue'}/></div>
+    <label className="crew-selector">Turma
+     <select aria-label="Turma do turno" value={shift?.crew_letter??''} disabled={!canEdit||busy} onChange={e=>void saveCrew(e.target.value as CrewLetter)}>
+      <option value="" disabled>Selecionar A, B, C ou D</option>
+      {(['A','B','C','D'] as const).map(letter=><option key={letter} value={letter}>{letter}</option>)}
+     </select>
+    </label>
+    <button type="button" className="shift-edit-toggle" aria-expanded={shiftSelectorOpen} onClick={()=>setShiftSelectorOpen(v=>!v)}>{shiftSelectorOpen?'Fechar':'Alterar data / turno'} <ChevronDown size={16}/></button>{shiftSelectorOpen&&<div className="shift-controls"><label>Data de referência<input type="date" value={date} onChange={e=>setDate(e.target.value)}/></label><label>Turno<select value={kind} onChange={e=>setKind(e.target.value as 'diurno'|'noturno')}><option value="diurno">Diurno · 07h às 19h</option><option value="noturno">Noturno · 19h às 07h</option></select></label><button className="shift-current-button" type="button" onClick={goCurrent}>Ir para turno atual</button></div>}</div>
    {!selectedIsCurrent&&<button className="view-archive" onClick={goCurrent}><Archive size={16}/> Você está consultando outro turno. Clique para voltar ao turno atual. <ArrowRight size={15}/></button>}
    {shift&&!canEdit&&<div className="view-archive readonly-shift-banner" role="status"><ShieldAlert size={18}/> Somente consulta: registros, correções e anulações só podem ser feitos durante o horário do turno (07h–19h ou 19h–07h), enquanto estiver aberto. Após o horário, o bloqueio é automático.</div>}
    {loading&&!shift?<Loading/>:!shift?<div className="no-shift"><Archive size={33}/><h2>Turno sem registros</h2><p>Não há dados cadastrados para {formatDate(date)} ({kind}). Somente o turno atual pode ser iniciado e editado.</p><Button variant="outline" onClick={goCurrent}>Ir para o turno atual</Button></div>:<>

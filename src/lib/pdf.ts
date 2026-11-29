@@ -12,7 +12,7 @@ export function makePdf(shift:Shift,data:ShiftData){
  const W=210,margin=13;
  doc.setFillColor(...red);doc.rect(0,0,W,28,'F');
  doc.setTextColor(255,255,255);doc.setFont('helvetica','bold');doc.setFontSize(14);doc.text('PLANTA MÓVEL  |  RELATÓRIO DE TURNO',margin,12);
- doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text(`${formatDate(shift.shift_date)} · ${shift.kind==='diurno'?'Diurno (07h–19h)':'Noturno (19h–07h)'}`,margin,20);
+ doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text(`${formatDate(shift.shift_date)} · ${shift.kind==='diurno'?'Diurno (07h–19h)':'Noturno (19h–07h)'} · ${shift.crew_letter?`Turma ${shift.crew_letter}`:'Turma não informada'}`,margin,20);
  doc.setTextColor(...dark);doc.setFont('helvetica','bold');doc.setFontSize(10);
  doc.text(shift.status==='encerrado'?'Relatório de turno encerrado':'RELATÓRIO PARCIAL — turno em aberto',margin,36);
  doc.setFont('helvetica','normal');doc.setFontSize(8.5);

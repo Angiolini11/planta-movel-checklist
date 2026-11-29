@@ -1,7 +1,8 @@
 import type { ModuleCode } from './catalog';
 export type View = 'home'|'modules'|'module'|'production'|'stops'|'occurrences'|'handover'|'history'|'settings';
 export interface Profile { id:string;matricula:string;full_name:string;role:'operador'|'configurador';created_at:string }
-export interface Shift { id:string;shift_date:string;kind:'diurno'|'noturno';status:'aberto'|'encerrado';closed_by_name:string|null;closed_at:string|null;final_condition:string|null;close_notes:string|null;late_reason:string|null }
+export type CrewLetter = 'A'|'B'|'C'|'D';
+export interface Shift { id:string;shift_date:string;kind:'diurno'|'noturno';crew_letter:CrewLetter|null;status:'aberto'|'encerrado';closed_by_name:string|null;closed_at:string|null;final_condition:string|null;close_notes:string|null;late_reason:string|null }
 export interface Participant {id:string;shift_id:string;operator_id:string;operator_name:string;joined_at:string;has_activity:boolean}
 export interface ModuleState {id:string;shift_id:string;module_code:ModuleCode;condition:string;reason:string|null;revision:number;updated_by_name:string;updated_at:string}
 export interface ChecklistResponse {id:string;shift_id:string;module_code:ModuleCode;item_index:number;status:string;detail:string|null;photo_path:string|null;revision:number;updated_by_name:string;updated_at:string}

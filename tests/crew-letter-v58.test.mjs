@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const file=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const sql=file('supabase/migrations/202611290006_crew_letters.sql');
+const app=file('src/App.tsx');
+const history=file('src/screens/History.tsx');
+const pdf=file('src/lib/pdf.ts');
+const types=file('src/lib/types.ts');
+test('letra A/B/C/D valida no banco',()=>{assert.match(sql,/CHECK \(crew_letter IN \('A','B','C','D'\)\)/);});
+test('somente durante turno atual pelo servidor',()=>{assert.match(sql,/public\.can_edit_shift\(p_shift_id\)/);assert.match(sql,/FOR UPDATE/);});
+test('impede atualização concorrente sem aviso',()=>{assert.match(sql,/IS DISTINCT FROM p_expected_letter/);});
+test('RPC não publica operação ao anon',()=>{assert.match(sql,/REVOKE ALL ON FUNCTION public\.set_shift_crew_letter/);assert.match(sql,/TO authenticated/);});
+test('turma visível e editável na interface',()=>{assert.match(app,/Turma do turno/);assert.match(app,/saveCrew/);assert.match(types,/crew_letter:CrewLetter\|null/);});
+test('turma no PDF e histórico',()=>{assert.match(pdf,/Turma não informada/);assert.match(history,/crewFilter/);});
