@@ -47,14 +47,14 @@ export function makePdf(shift:Shift,data:ShiftData){
  if(data.production.length>9){doc.setFontSize(8);doc.text(`+ ${data.production.length-9} registro(s) adicional(is) disponíveis no sistema.`,margin,y+2);y+=5;}
  section('Paradas e ocorrências');
  const events=[
-  ...data.stops.map(s=>({time:s.starts_at||s.created_at,kind:`Parada · ${s.affected}`,detail:`${s.reason} · ${displayDuration(durationMins(s.starts_at,s.ends_at))}`})),
+  ...data.stops.filter(s=>!s.generate_pending||!data.issues.some(i=>i.origin==='parada'&&i.origin_id===s.id&&i.status!=='resolvida')).map(s=>({time:s.starts_at||s.created_at,kind:`Parada · ${s.affected}`,detail:`${s.reason} · ${displayDuration(durationMins(s.starts_at,s.ends_at))}`})),
   ...data.occurrences.filter(o=>!o.generate_pending||!data.issues.some(i=>i.origin==='ocorrencia'&&i.origin_id===o.id&&i.status!=='resolvida')).map(o=>({time:o.happened_at,kind:o.category,detail:o.description}))
  ].sort((a,b)=>a.time.localeCompare(b.time));
  table(['Horário','Tipo','Resumo'],events.length?events.slice(0,8).map(e=>[formatWhen(e.time),e.kind,cut(e.detail,85)]):[['—','Sem registros','—']]);
  if(events.length>8){doc.setFontSize(8);doc.setTextColor(...dark);doc.text(`+ ${events.length-8} registro(s) adicionais no histórico online.`,margin,y+2);y+=5;}
  section('Pendências em aberto');
  const pending=data.issues.filter(i=>i.status!=='resolvida');
- table(['Origem','Situação','Descrição'],pending.length?pending.slice(0,7).map(i=>[i.module_code||'Ocorrência',i.status==='aberta'?'Aberta':'Acompanhamento',cut(i.description,115)]):[['—','Nenhuma','—']]);
+ table(['Origem','Situação','Descrição'],pending.length?pending.slice(0,7).map(i=>[i.origin==='parada'?'Parada':i.module_code||'Ocorrência',i.status==='aberta'?'Aberta':'Acompanhamento',cut(i.description,115)]):[['—','Nenhuma','—']]);
  if(pending.length>7){doc.setFontSize(8);doc.text(`+ ${pending.length-7} pendência(s) adicional(is) no sistema.`,margin,y+2);y+=5;}
  section('Passagem e encerramento');
  const pass=[...data.handoverNotes.map(n=>n.body),shift.close_notes||''].filter(Boolean);

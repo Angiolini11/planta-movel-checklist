@@ -221,3 +221,8 @@ o fluxo de Actions publica a nova versão. Não envie `.env.local` para o GitHub
 
 Este é um piloto. O banco real e a comunicação online ainda precisam de testes de integração
 antes de qualquer utilização com dados operacionais reais.
+
+
+## Atualização V6.2 — Pendência rápida
+
+Consultar [ATUALIZACAO-V6.2-LEIA.md](ATUALIZACAO-V6.2-LEIA.md) para o botão de pendência em cada parada e o SQL incremental.

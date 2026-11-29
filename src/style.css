@@ -122,3 +122,9 @@
 .crew-selector select{width:auto;min-width:150px;max-width:205px;min-height:38px;padding:8px 28px 8px 11px;background:#464d52}
 .crew-selector select:disabled{opacity:.75;cursor:not-allowed}
 @media(max-width:699px){.crew-selector{flex:1 1 auto;justify-content:flex-start;white-space:normal}.crew-selector select{min-width:125px;max-width:190px;flex:1}}
+
+/* V6.2: acao rapida de pendencia dentro de cada parada */
+.stop-pending-action{display:flex;flex-direction:column;align-items:flex-start;gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.stop-pending-form{display:flex;flex-direction:column;gap:12px;width:100%;max-width:520px;padding:12px;border-radius:8px;background:rgba(255,255,255,.035);border:1px solid var(--line)}
+.stop-pending-description{border-left:3px solid #d4aa72;padding:8px 11px;background:rgba(212,170,114,.08);border-radius:4px;margin:0!important;width:100%}
+.stop-pending-form label{width:100%}
