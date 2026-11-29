@@ -53,7 +53,7 @@ function Dashboard({profile,shift,data,images,onOpen,navigate}:{profile:Profile;
  const status=shift.status==='encerrado'?'Turno finalizado':isShiftEnded(shift)?'Prazo encerrado':'Turno ativo';
  return <div className="page-stack dashboard-simple">
   <div className="dashboard-welcome">
-   <div><span className="eyebrow">PAINEL DO TURNO · {shift.crew_letter?`TURMA ${shift.crew_letter} · `:``}{status.toUpperCase()}</span><h1>Olá, {profile.full_name.split(' ')[0]}!</h1><p>Escolha um equipamento ou registre as atividades da equipe.</p></div>
+   <div><span className="eyebrow">PAINEL DO TURNO · {shift.crew_letter?`LETRA ${shift.crew_letter} · `:``}{status.toUpperCase()}</span><h1>Olá, {profile.full_name.split(' ')[0]}!</h1><p>Escolha um equipamento ou registre as atividades da equipe.</p></div>
    <span className="welcome-icon"><Factory size={32}/></span>
   </div>
   {issues.length>0&&<button className="alert-strip" onClick={()=>navigate('handover')}><AlertTriangle size={19}/><span><strong>{issues.length} pendência(s) em acompanhamento</strong><small>Consultar pendências na passagem de turno</small></span><ArrowRight size={18}/></button>}
@@ -87,6 +87,12 @@ function Shell(){
  const [connected,setConnected]=useState(false);
  const [shiftSelectorOpen,setShiftSelectorOpen]=useState(false);
  const [loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[toast,setToast]=useState<{text:string;isError:boolean}|null>(null),[extra,setExtra]=useState(false);
+ // Cada nova notificação reinicia o prazo. O retorno cancela o temporizador anterior.
+ useEffect(()=>{
+  if(!toast)return;
+  const timer=window.setTimeout(()=>setToast(null),toast.isError?10000:5000);
+  return()=>window.clearTimeout(timer);
+ },[toast]);
  const reloadToken=useRef(0);
  useEffect(()=>{if(!CONFIGURED){setInitializing(false);return;}
   supabase.auth.getSession().then(({data})=>{setSession(data.session);setInitializing(false);}).catch(()=>setInitializing(false));
@@ -148,7 +154,7 @@ function Shell(){
     p_shift_id:shift.id,p_letter:letter,p_expected_letter:shift.crew_letter??null
    });
    if(error)throw error;
-  },`Turma ${letter} registrada para este turno.`);
+  },`Letra ${letter} registrada para este turno.`);
  }
  const current=getCurrentShiftKey(clockNow);
  const selectedIsCurrent=date===current.date&&kind===current.kind;
@@ -175,8 +181,8 @@ function Shell(){
   {extra&&<div className="extra-menu"><div className="extra-user"><strong>{profile.full_name}</strong><span>Matrícula {profile.matricula} · {profile.role==='configurador'?'Configurador':'Operador'}</span></div>{profile.role==='configurador'&&<button onClick={()=>go('settings')}><Settings2 size={17}/> Configurações</button>}<button onClick={goCurrent}><Clock3 size={17}/> Ir para turno atual</button><button onClick={logout}><LogOut size={17}/> Sair do sistema</button></div>}
   <nav className="desktop-nav" aria-label="Navegação principal"><div className="desktop-nav-inner">{NAV.map(([id,label,icon])=><button key={id} onClick={()=>go(id)} className={(view===id||(id==='modules'&&view==='module')||(id==='production'&&['stops','occurrences'].includes(view)))?'active':''}>{icon}<span>{label}</span></button>)}</div></nav>
   <div className="workspace"><div className="workspace-inner"><div className="shift-toolbar simple-shift-toolbar"><div className="shift-current"><span className="shift-date-label"><Clock3 size={16}/> {formatDate(date)} · {kind==='diurno'?'Diurno (07h–19h)':'Noturno (19h–07h)'}</span><Pill text={!shift?'Sem registro':shift.status==='encerrado'?'Encerrado':isShiftEnded(shift)?'Prazo encerrado':'Em andamento'} kind={shift?.status==='encerrado'?'good':shift&&isShiftEnded(shift)?'warn':'blue'}/></div>
-    <label className="crew-selector">Turma
-     <select aria-label="Turma do turno" value={shift?.crew_letter??''} disabled={!canEdit||busy} onChange={e=>void saveCrew(e.target.value as CrewLetter)}>
+    <label className="crew-selector">Letra
+     <select aria-label="Letra do turno" value={shift?.crew_letter??''} disabled={!canEdit||busy} onChange={e=>void saveCrew(e.target.value as CrewLetter)}>
       <option value="" disabled>Selecionar A, B, C ou D</option>
       {(['A','B','C','D'] as const).map(letter=><option key={letter} value={letter}>{letter}</option>)}
      </select>
@@ -198,7 +204,7 @@ function Shell(){
    <footer className="page-footer"><span>PLANTA MÓVEL · VERSÃO PILOTO 3.0</span><span>{shift?`${formatDate(shift.shift_date)} · ${shiftEnd(shift.shift_date,shift.kind)}`:'Sem turno ativo'}</span></footer>
   </div></div>
   <nav className="bottom-nav" aria-label="Menu principal">{NAV.map(([id,label,icon])=><button key={id} onClick={()=>go(id)} className={view===id||(id==='modules'&&view==='module')||(id==='production'&&['stops','occurrences'].includes(view))?'active':''}>{icon}<span>{label}</span></button>)}</nav>
-  {toast&&<div className={`toast ${toast.isError?'toast-error':''}`} role="status"><span>{toast.isError?<AlertTriangle size={20}/>:<CheckCircle2 size={20}/>}</span><p>{toast.text}</p><button aria-label="Dispensar aviso" onClick={()=>setToast(null)}><X size={18}/></button></div>}
+  {toast&&<div className={`toast ${toast.isError?'toast-error':''}`} role={toast.isError?'alert':'status'}><span>{toast.isError?<AlertTriangle size={20}/>:<CheckCircle2 size={20}/>}</span><p>{toast.text}</p><button aria-label="Dispensar aviso" onClick={()=>setToast(null)}><X size={18}/></button></div>}
  </div>;
 }
 export default function App(){return <Shell/>;}
