@@ -10,10 +10,13 @@ const catalog=read('src/lib/catalog.ts');
 test('as tres abas Produção, Paradas e Ocorrências permanecem visiveis',()=>{
  for(const tab of ["['production','Produção'", "['stops','Paradas'", "['occurrences','Ocorrências'"]) assert.ok(app.includes(tab));
 });
-test('somente categoria Regulagem é oferecida para novas ocorrências',()=>{
- assert.match(catalog,/OCCURRENCE_CATEGORIES=\['Regulagem'\]/);
- assert.match(occ,/edit\?\.category\?\?OCCURRENCE_CATEGORIES\[0\]/);
- assert.match(occ,/readOnly/);
+test('somente Regulagem e Outros sao oferecidas em novas ocorrencias',()=>{
+ assert.match(catalog,/OCCURRENCE_CATEGORIES=\['Regulagem','Outros'\]/);
+ assert.match(occ,/<select value=\{category\}/);
+ assert.match(occ,/OCCURRENCE_CATEGORIES\.map/);
+ assert.match(occ,/setCategory\(o\.category\)/);
+ assert.match(occ,/categoria anterior/);
+ assert.match(occ,/const values=\{category,/);
 });
 test('a caixa gerar pendência some, sem cancelar pendencias antigas ao editar',()=>{
  assert.doesNotMatch(occ,/Gerar pendência para o próximo turno|setPending\(/);

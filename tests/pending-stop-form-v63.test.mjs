@@ -16,8 +16,9 @@ test('editar parada preserva estado e descrição de pendência',()=>{
   assert.doesNotMatch(save,/pending_details\s*:/);
   assert.match(save,/supabase\.from\('downtime_records'\)\.update\(values\)/);
 });
-test('Ocorrências só registram regulagem, sem gerar novas pendências',()=>{
+test('Ocorrências registram Regulagem ou Outros, sem gerar novas pendências',()=>{
   assert.doesNotMatch(occurrence,/Gerar pendência para o próximo turno/);
   assert.doesNotMatch(occurrence,/generate_pending:pending/);
-  assert.match(occurrence,/edit\?\.category\?\?OCCURRENCE_CATEGORIES\[0\]/);
+  assert.match(occurrence,/OCCURRENCE_CATEGORIES\.map/);
+  assert.match(occurrence,/const values=\{category,/);
 });

@@ -1,30 +1,19 @@
-# Planta Móvel — Atualização V6.5: PDF com todas as pendências
+# Atualização V6.8 — Categorias em Ocorrências
 
-Esta atualização foi feita sobre o gerador de PDF da V6.4.
+A aba **Ocorrências** agora permite selecionar **Regulagem** ou **Outros**.
 
-## O que mudou
+- As três abas Produção, Paradas e Ocorrências continuam como antes.
+- A opção **Gerar pendência para o próximo turno** permanece ausente em Ocorrências.
+- Os registros anteriores continuam; categorias antigas são preservadas na edição, a menos que sejam trocadas.
+- Fotos e compressão opcional permanecem.
+- O botão **Deixar pendente** em Paradas continua disponível.
 
-- A seção **Pendências em aberto** exibe **todas** as pendências abertas/em acompanhamento (sem limitar a sete).
-- A descrição aparece **integralmente**, sem corte de caracteres.
-- O texto longo faz quebra de linha, e tabelas extensas continuam nas páginas seguintes com cabeçalhos repetidos.
-- Pendências resolvidas continuam fora da seção **Pendências em aberto**.
-- As demais seções do PDF permanecem inalteradas.
+## Instalar no GitHub
+Substitua, nos mesmos caminhos:
+- `src/lib/catalog.ts`
+- `src/screens/Operations.tsx`
+- `tests/occurrences-regulagem-v67.test.mjs` (apenas testes)
 
-## Como atualizar seu GitHub
+Clique em **Commit changes** e confira a aba **Actions**. Não execute SQL; o banco já permite `Regulagem` e `Outros`.
 
-1. Extraia este ZIP.
-2. Abra no GitHub a pasta `src/lib` do repositório `planta-movel-checklist`.
-3. Substitua **somente** `src/lib/pdf.ts` pelo arquivo deste ZIP.
-4. Opcional: adicione `tests/pdf-pending-full-v65.test.mjs`.
-5. Clique em **Commit changes**, acompanhe Build e Deploy em Actions e atualize o site.
-6. Gere **um novo PDF** para ver as alterações.
-
-**Supabase:** não execute SQL; a alteração é apenas no gerador do PDF.
-**Observação:** o arquivo antigo do PDF não se atualiza sozinho; gere outro relatório depois da publicação.
-
-## Verificação
-
-- 4 testes específicos desta alteração: aprovados.
-- 63 testes existentes da base V6.3: aprovados.
-- Verificação de sintaxe TypeScript: sem erros.
-- Compilação completa com as dependências e geração real de PDF no GitHub: **ainda não verificadas** neste ambiente; confira o workflow após publicar.
+Teste com registro fictício em cada categoria.
