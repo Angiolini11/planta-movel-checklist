@@ -145,7 +145,9 @@ function Shell(){
  const selectedIsCurrent=date===current.date&&kind===current.kind;
  const isParticipant=!!shift&&data.participants.some(p=>p.operator_id===profile?.id);
  const canEdit=!!shift&&selectedIsCurrent&&shift.status==='aberto'&&isParticipant;
- const canClose=canEdit; // Sem encerramento tardio: bloqueio no horário e validação no banco.
+ // Entrar no turno nao basta: somente quem salvou alguma informacao pode encerrar.
+ const hasContributed=!!profile&&data.participants.some(p=>p.operator_id===profile.id&&p.has_activity===true);
+ const canClose=canEdit&&hasContributed; // O banco verifica novamente no momento do encerramento.
  function go(v:View){setView(v);setExtra(false);window.scrollTo({top:0,behavior:'instant'});}
  function openModule(code:ModuleCode){setModule(code);go('module');}
  function chooseShift(s:Shift){setDate(s.shift_date);setKind(s.kind);go('history');}

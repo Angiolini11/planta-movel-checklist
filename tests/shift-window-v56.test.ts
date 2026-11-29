@@ -26,7 +26,7 @@ test('consulta de histórico permanece e janela de gravação usa hora do banco'
  assert.match(sql,/clock_timestamp\(\) AT TIME ZONE 'America\/Sao_Paulo'/);
  assert.match(sql,/public\.is_current_shift\(p_id\)/);
  assert.match(sql,/public\.can_edit_shift\(p_shift_id\)/);
- assert.match(app,/const canClose=canEdit/);
+ assert.match(app,/const canClose=canEdit&&hasContributed/);
  assert.match(app,/readonly-shift-banner/);
  assert.match(app,/setInterval\(\(\)=>setClockNow\(new Date\(\)\),5000\)/);
  assert.doesNotMatch(handover,/Justificativa do encerramento tardio/);
