@@ -49,5 +49,5 @@ export const ANSWERS=[
  {value:'nao_verificado',label:'Não verificado'},
 ] as const;
 export const STOP_REASONS=['Manutenção preventiva','Manutenção corretiva','Falta de alimentação','Limpeza','Movimentação ou posicionamento','Parada operacional','Outros'];
-export const OCCURRENCE_CATEGORIES=['Movimentação da planta','Posicionamento','Limpeza','Regulagem','Manutenção','Outros'];
+export const OCCURRENCE_CATEGORIES=['Regulagem'] as const;
 export const MATERIALS=['Hematita Bocaina','Hematitinha','Granulado','Outro'];

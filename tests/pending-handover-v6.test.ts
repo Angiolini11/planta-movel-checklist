@@ -15,8 +15,8 @@ test('pendencias sao registradas na origem sem formulario duplicado na passagem'
  const occurrences=ops.slice(ops.indexOf('export function OccurrencesScreen'));
  assert.doesNotMatch(stops,/Gerar pendência para o próximo turno/);
  assert.match(stops,/QuickStopPending stop=\{s\}/);
- assert.match(occurrences,/Gerar pendência para o próximo turno/);
- assert.match(occurrences,/generate_pending:pending/);
+ assert.doesNotMatch(occurrences,/Gerar pendência para o próximo turno/);
+ assert.doesNotMatch(occurrences,/generate_pending:pending/);
  assert.match(migration,/CREATE TRIGGER pilot_downtime_issue/);
  assert.match(migration,/origin = 'parada'/);
  assert.doesNotMatch(handover,/Atividade pendente para o próximo turno/);

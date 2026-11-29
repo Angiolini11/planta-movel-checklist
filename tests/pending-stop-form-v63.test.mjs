@@ -7,7 +7,7 @@ const occurrence=src.slice(src.indexOf('export function OccurrencesScreen'));
 test('formulário de parada não possui checkbox redundante de pendência',()=>{
   assert.doesNotMatch(stop,/Gerar pendência para o próximo turno/);
   assert.doesNotMatch(stop,/setPending\(/);
-  assert.match(stop,/Observações \(opcionais\)/);
+  assert.match(stop,/Serviço realizado \/ observações \(opcional\)/);
   assert.match(stop,/QuickStopPending stop=\{s\}/);
 });
 test('editar parada preserva estado e descrição de pendência',()=>{
@@ -16,7 +16,8 @@ test('editar parada preserva estado e descrição de pendência',()=>{
   assert.doesNotMatch(save,/pending_details\s*:/);
   assert.match(save,/supabase\.from\('downtime_records'\)\.update\(values\)/);
 });
-test('opção de gerar pendência continua no formulário de ocorrências',()=>{
-  assert.match(occurrence,/Gerar pendência para o próximo turno/);
-  assert.match(occurrence,/generate_pending:pending/);
+test('Ocorrências só registram regulagem, sem gerar novas pendências',()=>{
+  assert.doesNotMatch(occurrence,/Gerar pendência para o próximo turno/);
+  assert.doesNotMatch(occurrence,/generate_pending:pending/);
+  assert.match(occurrence,/edit\?\.category\?\?OCCURRENCE_CATEGORIES\[0\]/);
 });
