@@ -1,27 +1,33 @@
-# Planta Móvel — atualização V5.4: escolher comprimir a foto
+# Atualização V5.5 — Fotos 100% preenchidas nos cards
 
-Esta atualização acrescenta uma escolha **por fotografia** ao cadastrar anomalias no checklist e ocorrências gerais.
+## O que corrige
 
-- **Marcada (padrão):** `Comprimir foto para economizar espaço (recomendado)`. O navegador tenta converter a imagem para WebP (qualidade 82%, lado maior de até 1600 pixels), usando o original se não houver economia de espaço ou se a conversão falhar.
-- **Desmarcada:** a fotografia é enviada sem compressão, no tamanho e formato originais, até o limite de 10 MB por arquivo.
-- As fotos oficiais QJ341, QH441 e QA452 **não são comprimidas**.
-- O PDF resumido continua **sem fotografias**.
-- A opção aparece apenas quando uma nova fotografia é escolhida; ao criar outra ocorrência ela volta a ser marcada.
+A V5.2 colocou faixas desfocadas DENTRO dos JPGs de equipamentos. Mesmo com CSS em 16:9, as faixas continuavam visíveis nos cards. Esta V5.5 corrige as duas causas:
 
-## Instalação no GitHub
+1. `src/style.css`: define uma área 16:9 consistente e `object-fit: cover` para **toda** fotografia, inclusive as substituídas via Configurador.
+2. `public/equipment/qj341.jpg`, `qh441.jpg`, `qa452.jpg`: recupera as fotos originais, sem faixas desfocadas embutidas.
 
-No repositório `planta-movel-checklist`, substitua/adicione estes arquivos nos mesmos caminhos:
+**Importante:** para fotos muito altas ou muito largas, o site recorta parte da imagem nas bordas para preencher o card. Não é possível exibir toda a foto sem nenhum corte e ao mesmo tempo preencher completamente uma área de outra proporção. A imagem original armazenada no Supabase não é recortada nem alterada.
 
-- `src/lib/supabase.ts`
-- `src/lib/photoCompression.ts`
-- `src/lib/errorMessages.ts` (incluso para evitar erro de compilação se ainda faltar)
-- `src/screens/Modules.tsx`
-- `src/screens/Operations.tsx`
+Se você já substituiu as fotos pelo Configurador, elas terão prioridade sobre as imagens da pasta `public/equipment`. O CSS ainda preencherá o card; mas, se o arquivo enviado já contiver faixas ou molduras embutidas, selecione uma foto original SEM essas faixas em Configurações.
 
-`tests/photoUploadChoice.test.ts` é opcional para execução dos testes. Envie todos os arquivos via **Add file → Upload files**, mantendo a estrutura de pastas, e clique em **Commit changes**. Verifique na aba **Actions** se Build e Deploy ficam verdes, depois atualize o site com Ctrl+F5.
+## Aplicação no GitHub
 
-Não é necessário rodar SQL nem modificar variáveis do Supabase. Os registros e as fotos existentes não são alterados.
+1. Abra `Angiolini11/planta-movel-checklist` no GitHub.
+2. Faça upload **dos quatro arquivos**, mantendo os caminhos:
+   - `src/style.css`
+   - `public/equipment/qj341.jpg`
+   - `public/equipment/qh441.jpg`
+   - `public/equipment/qa452.jpg`
+3. Se o GitHub não substituir automaticamente arquivos existentes durante o upload, abra cada caminho e use Edit ou Delete + Upload para trocar o conteúdo no mesmo caminho.
+4. Clique em Commit changes e verifique que Build e Deploy terminaram verdes.
+5. Abra o site e recarregue com Ctrl+F5.
 
-## Testes
+Não é preciso executar SQL, alterar o Supabase ou modificar as fotos de anomalias/ocorrências.
 
-Foram executados 6 testes relacionados à compressão e escolha, todos aprovados, e os arquivos TypeScript/TSX alterados passaram pela verificação de sintaxe. Ainda não foi possível confirmar a compilação completa e o upload real no Supabase neste ambiente; confirme no GitHub após o commit.
+## Checklist rápido de teste
+
+- Cards do QJ341, QH441 e QA452 com mesma altura e sem barras criadas pelo site.
+- No celular, as fotos ocupam a largura completa do card.
+- Substitua temporariamente uma foto por uma imagem vertical na área Configurações: o card permanece preenchido, com corte central proporcional.
+- Checklists e registros permanecem funcionando como antes.
