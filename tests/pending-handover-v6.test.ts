@@ -11,8 +11,12 @@ const migration=read('supabase/migrations/202611030002_pilot_edits.sql');
 test('pendencias sao registradas na origem sem formulario duplicado na passagem',()=>{
  const ops=read('src/screens/Operations.tsx');
  const migration=read('supabase/migrations/202611290007_pending_stops.sql');
- assert.match(ops,/Gerar pendência para o próximo turno/);
- assert.match(ops,/generate_pending:pending/);
+ const stops=ops.slice(ops.indexOf('export function StopsScreen'),ops.indexOf('export function OccurrencesScreen'));
+ const occurrences=ops.slice(ops.indexOf('export function OccurrencesScreen'));
+ assert.doesNotMatch(stops,/Gerar pendência para o próximo turno/);
+ assert.match(stops,/QuickStopPending stop=\{s\}/);
+ assert.match(occurrences,/Gerar pendência para o próximo turno/);
+ assert.match(occurrences,/generate_pending:pending/);
  assert.match(migration,/CREATE TRIGGER pilot_downtime_issue/);
  assert.match(migration,/origin = 'parada'/);
  assert.doesNotMatch(handover,/Atividade pendente para o próximo turno/);
@@ -20,11 +24,12 @@ test('pendencias sao registradas na origem sem formulario duplicado na passagem'
  assert.match(handover,/Pendências abertas/);
 });
 test('pendencia de parada exige observacao explicando continuacao',()=>{
- const ops=read('src/screens/Operations.tsx');
- assert.match(ops,/pending&&notes\.trim\(\)\.length<3/);
- const migration=read('supabase/migrations/202611290007_pending_stops.sql');
+ const quick=read('src/components/QuickStopPending.tsx');
+ assert.match(quick,/detailTrimmed\.length<3/);
+ assert.match(quick,/generate_pending:true,pending_details:detailTrimmed/);
+ const migration=read('supabase/migrations/202611290008_quick_stop_pending.sql');
  assert.match(migration,/downtime_pending_details/);
- assert.match(migration,/length\(btrim\(coalesce\(notes, ''\)\)\) >= 3/);
+ assert.match(migration,/length\(btrim\(coalesce\(pending_details,''\)\)\) >= 3/);
 });
 test('conclusoes herdadas aparecem no historico do turno de conclusao',()=>{
  assert.match(db,/resolved_at/);
