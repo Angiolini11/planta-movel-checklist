@@ -64,8 +64,9 @@ export function StopsScreen(props:ScreenProps){
  function reset(){setEdit(null);setAffected('Planta inteira');setReason(STOP_REASONS[0]);setStart('');setEnd('');setNotes('');}
  useEffect(reset,[shift.id]);
  const startISO=spInputToISO(start),endISO=spInputToISO(end);
- const mins=durationMins(startISO,endISO);const invalid=!!start&&!!end&&mins===null;
- async function save(){const ok=await action(async()=>{
+ const mins=durationMins(startISO,endISO);
+ const stopPeriodError=(start&&!startISO)||(end&&!endISO)?'Informe data e horário válidos.':productionPeriodError(startISO,endISO,shift);
+ async function save(){if(stopPeriodError)return;const ok=await action(async()=>{
    // A pendência é gerenciada exclusivamente pelo botão "Deixar pendente" na lista.
    // Não alterar generate_pending nem pending_details ao editar a parada.
    const values={affected,reason,starts_at:startISO,ends_at:endISO,notes:notes.trim()||null};
@@ -78,13 +79,13 @@ export function StopsScreen(props:ScreenProps){
    <div className="form-grid"><label>Módulo afetado<select value={affected} onChange={e=>setAffected(e.target.value)}><option>Planta inteira</option>{MODULES.map(m=><option key={m.code}>{m.code}</option>)}</select></label>
     <label>Motivo<select value={reason} onChange={e=>setReason(e.target.value)}>{STOP_REASONS.map(x=><option key={x}>{x}</option>)}</select></label>
     <label>Início · opcional<input type="datetime-local" value={start} onChange={e=>setStart(e.target.value)}/></label><label>Fim · opcional<input type="datetime-local" value={end} onChange={e=>setEnd(e.target.value)}/></label></div>
-   {invalid&&<p className="error-box">Fim anterior ao início. Se a parada atravessou a meia-noite, informe a data correta do término.</p>}
+   {stopPeriodError&&<p className="error-box">{stopPeriodError}</p>}
    {!!start&&!!end&&mins!==null&&<p className="info-line"><Clock3 size={16}/> Duração calculada: <strong>{displayDuration(mins)}</strong></p>}
    <label>Serviço realizado / observações (opcional)<textarea rows={3} value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Ex.: substituição de grampos do primeiro deck, conferência e lubrificação dos componentes..."/></label>
-   <div className="action-row"><Button onClick={save} disabled={busy||invalid||!reason.trim()}><Save size={16}/> {edit?'Salvar complementação':'Registrar parada'}</Button>{edit&&<Button variant="outline" onClick={reset}>Cancelar edição</Button>}</div>
+   <div className="action-row"><Button onClick={save} disabled={busy||!!stopPeriodError||!reason.trim()}><Save size={16}/> {edit?'Salvar complementação':'Registrar parada'}</Button>{edit&&<Button variant="outline" onClick={reset}>Cancelar edição</Button>}</div>
   </Panel>}
   <Panel title="Paradas registradas" sub="Somente os registros atuais aparecem nesta lista.">
-   {data.stops.length?<div className="record-list">{data.stops.map(s=><article key={s.id} className="record"><div className="record-top"><strong>{s.affected} · {s.reason}</strong>{s.generate_pending&&<Pill text="Gerou pendência" kind="warn"/>}<Pill text={displayDuration(durationMins(s.starts_at,s.ends_at))}/></div><p className="muted">Início: {formatWhen(s.starts_at)} · Fim: {formatWhen(s.ends_at)}</p>{s.notes&&<p>{s.notes}</p>}<Stamp name={s.operator_name} date={s.created_at}/><QuickStopPending stop={s} issue={data.issues.find(i=>i.origin==='parada'&&i.origin_id===s.id)} canEdit={canEdit} busy={busy} action={action}/><RecordControls canEdit={canEdit} busy={busy} edited={s.edited} onEdit={()=>editRecord(s)} onAnnul={()=>{void annulRecord("downtime_records",s.id,s.revision,action).then(ok=>{if(ok&&edit?.id===s.id)reset();});}}/></article>)}</div>:<Empty text="Nenhuma parada registrada neste turno."/>}
+   {data.stops.length?<div className="record-list">{data.stops.map(s=><article key={s.id} className="record"><div className="record-top"><strong>{s.affected} · {s.reason}</strong>{s.generate_pending&&<Pill text="Gerou pendência" kind="warn"/>}<Pill text={displayDuration(durationMins(s.starts_at,s.ends_at))}/></div><p className="muted">Início: {formatWhen(s.starts_at)} · Fim: {formatWhen(s.ends_at)}</p>{s.notes&&<p>{s.notes}</p>}<Stamp name={s.operator_name} date={s.created_at}/><QuickStopPending stop={s} issue={data.issues.find(i=>i.origin==='parada'&&i.origin_id===s.id)} canEdit={canEdit&&s.shift_id===shift.id} busy={busy} action={action}/><RecordControls canEdit={canEdit} busy={busy} edited={s.edited} onEdit={()=>editRecord(s)} onAnnul={()=>{void annulRecord("downtime_records",s.id,s.revision,action).then(ok=>{if(ok&&edit?.id===s.id)reset();});}}/></article>)}</div>:<Empty text="Nenhuma parada registrada neste turno."/>}
   </Panel>
  </div>;
 }

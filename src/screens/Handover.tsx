@@ -13,19 +13,20 @@ import {annulRecord,RecordControls} from '../components/RecordControls';
 
 function IssueRow({issue,canEdit,busy,action}:Pick<ScreenProps,'canEdit'|'busy'|'action'>&{issue:Issue}){
  const [nextStatus,setNextStatus]=useState(issue.status);
- const [solution,setSolution]=useState(issue.solution||'');
- useEffect(()=>{setNextStatus(issue.status);setSolution(issue.solution||'');},[issue.id,issue.status,issue.solution]);
+ const [updateNote,setUpdateNote]=useState(issue.solution||'');
+ useEffect(()=>{setNextStatus(issue.status);setUpdateNote(issue.solution||'');},[issue.id,issue.status,issue.solution]);
  async function save(){await action(async()=>{
-  const {data:updated,error}=await supabase.from('issues').update({status:nextStatus,solution:nextStatus==='resolvida'?solution.trim():null}).eq('id',issue.id).eq('revision',issue.revision).select('id');
+  const {data:updated,error}=await supabase.from('issues').update({status:nextStatus,solution:updateNote.trim()||null}).eq('id',issue.id).eq('revision',issue.revision).select('id');
   if(error)throw error;if(!updated?.length)throw new Error('Outro operador atualizou esta pendência. Confira os dados atuais.');
  },'Acompanhamento atualizado.');}
  return <article className="record issue-record">
   <div className="record-top"><strong>{issue.origin==='parada'?'Parada / manutenção':issue.module_code?`${issue.module_code} · Item ${issue.item_index}`:'Ocorrência geral'}</strong><Pill text={issue.status==='aberta'?'Aberta':issue.status==='em_acompanhamento'?'Em acompanhamento':'Resolvida'} kind={issue.status==='resolvida'?'good':'bad'}/></div>
   <p>{issue.description}</p><Photo path={issue.photo_path} small/><Stamp name={issue.operator_name} date={issue.created_at}/>
-  {issue.status==='resolvida'&&<p className="solution">Solução: {issue.solution} · {issue.resolved_by_name} ({formatWhen(issue.resolved_at)})</p>}
+  {issue.solution&&<p className="solution"><strong>{issue.status==='resolvida'?'Informação da conclusão':'Última informação registrada'}:</strong> {issue.solution}</p>}
+  {issue.status==='resolvida'&&<p className="muted">Concluída por {issue.resolved_by_name||'operador do turno'} em {formatWhen(issue.resolved_at)}</p>}
   {canEdit&&issue.status!=='resolvida'&&<div className="issue-editor"><label>Andamento<select value={nextStatus} onChange={e=>setNextStatus(e.target.value as Issue['status'])}><option value="aberta">Aberta</option><option value="em_acompanhamento">Em acompanhamento</option><option value="resolvida">Resolvida</option></select></label>
-   {nextStatus==='resolvida'&&<label>Descrição da solução<textarea rows={2} value={solution} onChange={e=>setSolution(e.target.value)} placeholder="O que foi realizado para solucionar?"/></label>}
-   <Button disabled={busy||(nextStatus==='resolvida'&&solution.trim().length<3)} onClick={save} variant="secondary"><CheckCircle2 size={15}/> Atualizar pendência</Button></div>}
+   <label>Informação adicional (opcional)<textarea rows={2} maxLength={2000} value={updateNote} onChange={e=>setUpdateNote(e.target.value)} placeholder="Ex.: substituição iniciada; ficou pendente conferir os grampos."/></label>
+   <Button disabled={busy||updateNote.length>2000} onClick={save} variant="secondary"><CheckCircle2 size={15}/> Atualizar pendência</Button></div>}
  </article>;
 }
 export function HandoverScreen(props:ScreenProps&{canClose:boolean}){
@@ -52,11 +53,11 @@ export function HandoverScreen(props:ScreenProps&{canClose:boolean}){
   </Panel>
   <div className="two-col"><Panel title="Produção" sub="Materiais e atividades registrados.">{data.production.length?<div className="record-list compact">{data.production.map(x=><div className="record" key={x.id}><div className="record-top"><strong>{x.material==='Outro'?x.other_material:x.material}</strong><span>{x.tonnage===null?'—':`${x.tonnage} t`}</span></div><p className="muted">{x.modules.join(' · ')}</p><p className="muted">{productionPeriodLabel(x.starts_at,x.ends_at)}</p></div>)}</div>:<Empty text="Sem informação de produção."/>}</Panel>
    <Panel title="Paradas e ocorrências" sub="Registros importantes realizados no turno."><div className="record-list compact">{[...data.stops.filter(s=>!s.generate_pending||!data.issues.some(i=>i.origin==='parada'&&i.origin_id===s.id&&i.status!=='resolvida')).map(s=>({id:s.id,title:`Parada · ${s.affected}`,desc:s.reason,time:s.created_at})),...data.occurrences.filter(o=>!o.generate_pending||!data.issues.some(i=>i.origin==='ocorrencia'&&i.origin_id===o.id&&i.status!=='resolvida')).map(o=>({id:o.id,title:`Ocorrência · ${o.category}`,desc:o.description,time:o.happened_at}))].sort((a,b)=>b.time.localeCompare(a.time)).map(x=><div className="record" key={x.id}><strong>{x.title}</strong><p>{x.desc}</p><Stamp date={x.time}/></div>)}{!data.stops.some(s=>!s.generate_pending||!data.issues.some(i=>i.origin==='parada'&&i.origin_id===s.id&&i.status!=='resolvida'))&&!data.occurrences.some(o=>!o.generate_pending||!data.issues.some(i=>i.origin==='ocorrencia'&&i.origin_id===o.id&&i.status!=='resolvida'))&&<Empty text="Sem registros de parada ou ocorrência."/>}</div></Panel></div>
-  <Panel title={`Pendências abertas (${issues.length})`} sub="Pendências vindas de Paradas, Ocorrências e Checklists, inclusive de turnos anteriores. Registre novas pendências na seção de origem.">
+  <Panel title={`Pendências abertas (${issues.length})`} sub="Pendências de Paradas e Checklists, inclusive de turnos anteriores. Em outro turno, atualize somente a situação e a informação adicional, se necessário.">
    {issues.length?<div className="record-list">{issues.map(i=><IssueRow key={i.id} issue={i} canEdit={canEdit} busy={busy} action={action}/>)}</div>:<div className="positive-empty"><CheckCircle2 size={18}/> Nenhuma pendência em aberto.</div>}
   </Panel>
   {resolvedHere.length>0&&<Panel title={`Pendências concluídas neste turno (${resolvedHere.length})`} sub="Inclui atividades iniciadas por equipes anteriores, concluídas nesta Letra.">
-   <div className="record-list compact">{resolvedHere.map(i=><div className="record" key={i.id}><strong>{i.description}</strong><p className="solution">Conclusão: {i.solution}</p><Stamp name={i.resolved_by_name} date={i.resolved_at}/></div>)}</div>
+   <div className="record-list compact">{resolvedHere.map(i=><div className="record" key={i.id}><strong>{i.description}</strong>{i.solution&&<p className="solution">Informação da conclusão: {i.solution}</p>}<Stamp name={i.resolved_by_name} date={i.resolved_at}/></div>)}</div>
   </Panel>}
   <Panel title="Observações para a equipe seguinte" sub="Mensagens independentes, com autor e horário.">
    {canEdit&&<div className="form-stack"><textarea rows={3} placeholder="Informação relevante para quem assumir o próximo turno..." value={note} onChange={e=>setNote(e.target.value)}/><Button onClick={saveNote} disabled={busy||note.trim().length<3}><Plus size={16}/> {editNote?"Salvar edição":"Adicionar observação"}</Button>{editNote&&<Button variant="outline" onClick={()=>{setEditNote(null);setNote('');}}>Cancelar</Button>}</div>}

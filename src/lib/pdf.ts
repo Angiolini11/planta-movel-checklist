@@ -69,7 +69,7 @@ export function makePdf(shift:Shift,data:ShiftData){
   pending.map(i=>[
    i.origin==='parada'?'Parada':i.module_code||'Ocorrência',
    i.status==='aberta'?'Aberta':'Em acompanhamento',
-   i.description?.trim()||'Sem descrição informada.'
+   [i.description?.trim()||'Sem descrição informada.',i.solution?.trim()?`Última informação da equipe: ${i.solution.trim()}`:''].filter(Boolean).join('\n')
   ]):[['—','Nenhuma','—']],[30,37,117]);
  section('Passagem e encerramento');
  const pass=[...data.handoverNotes.map(n=>n.body),shift.close_notes||''].filter(Boolean);
