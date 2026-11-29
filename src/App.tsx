@@ -50,7 +50,7 @@ function SetupScreen(){return <div className="setup-wrapper"><div className="set
 function Dashboard({profile,shift,data,images,onOpen,navigate}:{profile:Profile;shift:Shift;data:ShiftData;images:Record<string,string>;onOpen:(m:ModuleCode)=>void;navigate:(v:View)=>void}){
  const issues=data.issues.filter(i=>i.status!=='resolvida');
  const done=MODULES.filter(m=>{const p=moduleProgress(m.code,data);return p.done===p.total;}).length;
- const status=shift.status==='encerrado'?'Turno finalizado':isShiftEnded(shift)?'Encerramento pendente':'Turno ativo';
+ const status=shift.status==='encerrado'?'Turno finalizado':isShiftEnded(shift)?'Prazo encerrado':'Turno ativo';
  return <div className="page-stack dashboard-simple">
   <div className="dashboard-welcome">
    <div><span className="eyebrow">PAINEL DO TURNO · {status.toUpperCase()}</span><h1>Olá, {profile.full_name.split(' ')[0]}!</h1><p>Escolha um equipamento ou registre as atividades da equipe.</p></div>
@@ -77,6 +77,8 @@ function RecordNavigation({view,navigate}:{view:View;navigate:(v:View)=>void}){
 }
 function Shell(){
  const initial=getCurrentShiftKey();
+ const [clockNow,setClockNow]=useState<Date>(()=>new Date());
+ useEffect(()=>{const id=window.setInterval(()=>setClockNow(new Date()),5000);return()=>window.clearInterval(id);},[]);
  const [session,setSession]=useState<Session|null>(null),[initializing,setInitializing]=useState(true),[profile,setProfile]=useState<Profile|null>(null),[profileError,setProfileError]=useState('');
  const [date,setDate]=useState(initial.date),[kind,setKind]=useState<'diurno'|'noturno'>(initial.kind);
  const [shift,setShift]=useState<Shift|null>(null),[data,setData]=useState<ShiftData>(EMPTY_DATA);
@@ -139,11 +141,11 @@ function Shell(){
   }
   finally{setBusy(false);}
  }
- const current=getCurrentShiftKey();
+ const current=getCurrentShiftKey(clockNow);
  const selectedIsCurrent=date===current.date&&kind===current.kind;
  const isParticipant=!!shift&&data.participants.some(p=>p.operator_id===profile?.id);
  const canEdit=!!shift&&selectedIsCurrent&&shift.status==='aberto'&&isParticipant;
- const canClose=!!shift&&shift.status==='aberto'&&isParticipant&&(selectedIsCurrent||isShiftEnded(shift));
+ const canClose=canEdit; // Sem encerramento tardio: bloqueio no horário e validação no banco.
  function go(v:View){setView(v);setExtra(false);window.scrollTo({top:0,behavior:'instant'});}
  function openModule(code:ModuleCode){setModule(code);go('module');}
  function chooseShift(s:Shift){setDate(s.shift_date);setKind(s.kind);go('history');}
@@ -161,8 +163,9 @@ function Shell(){
    <div className="topbar-right"><span className="top-date"><Cloud size={15}/> {connected?'CONECTADO':'CONEXÃO NÃO CONFIRMADA'}</span><button onClick={()=>void refresh().catch(e=>notify(niceError(e),true))} className="top-icon" title="Atualizar dados"><RefreshCw size={18} className={loading?'spin':''}/></button><span className="top-profile"><span className="mini-avatar">{profile.full_name.charAt(0)}</span><span>{profile.full_name.split(' ')[0]}<small>{profile.matricula}</small></span></span><button className="top-icon" onClick={()=>setExtra(v=>!v)} aria-label="Abrir menu de opções"><MoreHorizontal size={23}/></button></div></div></header>
   {extra&&<div className="extra-menu"><div className="extra-user"><strong>{profile.full_name}</strong><span>Matrícula {profile.matricula} · {profile.role==='configurador'?'Configurador':'Operador'}</span></div>{profile.role==='configurador'&&<button onClick={()=>go('settings')}><Settings2 size={17}/> Configurações</button>}<button onClick={goCurrent}><Clock3 size={17}/> Ir para turno atual</button><button onClick={logout}><LogOut size={17}/> Sair do sistema</button></div>}
   <nav className="desktop-nav" aria-label="Navegação principal"><div className="desktop-nav-inner">{NAV.map(([id,label,icon])=><button key={id} onClick={()=>go(id)} className={(view===id||(id==='modules'&&view==='module')||(id==='production'&&['stops','occurrences'].includes(view)))?'active':''}>{icon}<span>{label}</span></button>)}</div></nav>
-  <div className="workspace"><div className="workspace-inner"><div className="shift-toolbar simple-shift-toolbar"><div className="shift-current"><span className="shift-date-label"><Clock3 size={16}/> {formatDate(date)} · {kind==='diurno'?'Diurno (07h–19h)':'Noturno (19h–07h)'}</span><Pill text={!shift?'Sem registro':shift.status==='encerrado'?'Encerrado':isShiftEnded(shift)?'Encerramento pendente':'Em andamento'} kind={shift?.status==='encerrado'?'good':shift&&isShiftEnded(shift)?'warn':'blue'}/></div><button type="button" className="shift-edit-toggle" aria-expanded={shiftSelectorOpen} onClick={()=>setShiftSelectorOpen(v=>!v)}>{shiftSelectorOpen?'Fechar':'Alterar data / turno'} <ChevronDown size={16}/></button>{shiftSelectorOpen&&<div className="shift-controls"><label>Data de referência<input type="date" value={date} onChange={e=>setDate(e.target.value)}/></label><label>Turno<select value={kind} onChange={e=>setKind(e.target.value as 'diurno'|'noturno')}><option value="diurno">Diurno · 07h às 19h</option><option value="noturno">Noturno · 19h às 07h</option></select></label><button className="shift-current-button" type="button" onClick={goCurrent}>Ir para turno atual</button></div>}</div>
+  <div className="workspace"><div className="workspace-inner"><div className="shift-toolbar simple-shift-toolbar"><div className="shift-current"><span className="shift-date-label"><Clock3 size={16}/> {formatDate(date)} · {kind==='diurno'?'Diurno (07h–19h)':'Noturno (19h–07h)'}</span><Pill text={!shift?'Sem registro':shift.status==='encerrado'?'Encerrado':isShiftEnded(shift)?'Prazo encerrado':'Em andamento'} kind={shift?.status==='encerrado'?'good':shift&&isShiftEnded(shift)?'warn':'blue'}/></div><button type="button" className="shift-edit-toggle" aria-expanded={shiftSelectorOpen} onClick={()=>setShiftSelectorOpen(v=>!v)}>{shiftSelectorOpen?'Fechar':'Alterar data / turno'} <ChevronDown size={16}/></button>{shiftSelectorOpen&&<div className="shift-controls"><label>Data de referência<input type="date" value={date} onChange={e=>setDate(e.target.value)}/></label><label>Turno<select value={kind} onChange={e=>setKind(e.target.value as 'diurno'|'noturno')}><option value="diurno">Diurno · 07h às 19h</option><option value="noturno">Noturno · 19h às 07h</option></select></label><button className="shift-current-button" type="button" onClick={goCurrent}>Ir para turno atual</button></div>}</div>
    {!selectedIsCurrent&&<button className="view-archive" onClick={goCurrent}><Archive size={16}/> Você está consultando outro turno. Clique para voltar ao turno atual. <ArrowRight size={15}/></button>}
+   {shift&&!canEdit&&<div className="view-archive readonly-shift-banner" role="status"><ShieldAlert size={18}/> Somente consulta: registros, correções e anulações só podem ser feitos durante o horário do turno (07h–19h ou 19h–07h), enquanto estiver aberto. Após o horário, o bloqueio é automático.</div>}
    {loading&&!shift?<Loading/>:!shift?<div className="no-shift"><Archive size={33}/><h2>Turno sem registros</h2><p>Não há dados cadastrados para {formatDate(date)} ({kind}). Somente o turno atual pode ser iniciado e editado.</p><Button variant="outline" onClick={goCurrent}>Ir para o turno atual</Button></div>:<>
     {view==='home'&&<Dashboard profile={profile} shift={shift} data={data} images={images} onOpen={openModule} navigate={go}/>}
     {view==='modules'&&<div className="page-stack"><div className="page-title"><div><span className="eyebrow">EQUIPAMENTOS DA PLANTA</span><h1>Selecionar módulo</h1><p>Três equipamentos, com registros compartilhados por turno.</p></div><ClipboardCheck size={30}/></div><ModulesGrid data={data} onOpen={openModule} images={images}/><p className="disclaimer"><ShieldAlert size={16}/> As orientações são preliminares e exigem validação pelos procedimentos da empresa.</p></div>}

@@ -30,8 +30,8 @@ function IssueRow({issue,canEdit,busy,action}:Pick<ScreenProps,'canEdit'|'busy'|
 export function HandoverScreen(props:ScreenProps&{canClose:boolean}){
  const {shift,data,canEdit,canClose,busy,action,navigate}=props;
  const [note,setNote]=useState('');const [editNote,setEditNote]=useState<HandoverNote|null>(null);const [closeNote,setCloseNote]=useState('');const [mode,setMode]=useState<'mantidas'|'alteradas'>('mantidas');
- const [changesConfirmed,setChangesConfirmed]=useState(false);const [lateReason,setLateReason]=useState('');const [showConfirm,setShowConfirm]=useState(false);
- useEffect(()=>{setNote('');setEditNote(null);setCloseNote('');setMode('mantidas');setChangesConfirmed(false);setLateReason('');setShowConfirm(false);},[shift.id]);
+ const [changesConfirmed,setChangesConfirmed]=useState(false);const [showConfirm,setShowConfirm]=useState(false);
+ useEffect(()=>{setNote('');setEditNote(null);setCloseNote('');setMode('mantidas');setChangesConfirmed(false);setShowConfirm(false);},[shift.id]);
  const overdue=isShiftEnded(shift)&&shift.status==='aberto';
  const issues=data.issues.filter(i=>i.status!=='resolvida');
  const incomplete=MODULES.filter(m=>{const p=moduleProgress(m.code,data);return p.done<p.total;});
@@ -40,11 +40,11 @@ export function HandoverScreen(props:ScreenProps&{canClose:boolean}){
   else{const {error}=await supabase.from('handover_notes').insert({shift_id:shift.id,body:note.trim()});if(error)throw error;}
  },editNote?'Observação de passagem editada.':'Observação de passagem registrada.');if(okay){setNote('');setEditNote(null);}}
  async function close(){const success=await action(async()=>{
-  const {error}=await supabase.rpc('close_shift',{p_shift_id:shift.id,p_final_condition:mode,p_notes:closeNote.trim(),p_changes_confirmed:changesConfirmed,p_late_reason:overdue?lateReason.trim():null});
+  const {error}=await supabase.rpc('close_shift',{p_shift_id:shift.id,p_final_condition:mode,p_notes:closeNote.trim(),p_changes_confirmed:changesConfirmed,p_late_reason:null});
   if(error)throw error;
  },'Passagem de turno finalizada.');if(success)setShowConfirm(false);}
  return <div className="page-stack"><div className="page-title"><div><span className="eyebrow">CONTINUIDADE OPERACIONAL</span><h1>Passagem de turno</h1><p>Resumo automático com registros compartilhados da equipe.</p></div><FileCheck2 size={32}/></div>
-  <div className="actions-banner"><div><strong>{shift.status==='encerrado'?'Turno encerrado':overdue?'Encerramento pendente':'Turno em andamento'}</strong><p>{shift.status==='encerrado'?`Finalizado por ${shift.closed_by_name}, em ${formatFullWhen(shift.closed_at)}.`:overdue?'O próximo turno pode trabalhar normalmente. Um participante pode encerrar este com justificativa.':'As informações abaixo são atualizadas durante o turno.'}</p></div><Button variant="outline" onClick={()=>makePdf(shift,data)}><Download size={16}/> Baixar PDF {shift.status==='aberto'?'parcial':''}</Button></div>
+  <div className="actions-banner"><div><strong>{shift.status==='encerrado'?'Turno encerrado':overdue?'Prazo do turno encerrado':'Turno em andamento'}</strong><p>{shift.status==='encerrado'?`Finalizado por ${shift.closed_by_name}, em ${formatFullWhen(shift.closed_at)}.`:overdue?'O horário do turno terminou. Os dados permanecem disponíveis somente para consulta; não é mais permitido registrar, corrigir ou finalizar este turno.':'As informações abaixo são atualizadas durante o turno.'}</p></div><Button variant="outline" onClick={()=>makePdf(shift,data)}><Download size={16}/> Baixar PDF {shift.status==='aberto'?'parcial':''}</Button></div>
   <Panel title="Condição dos módulos" sub="Situação informada pela equipe, não é uma autorização de liberação.">
    <div className="status-grid">{MODULES.map(m=>{const st=data.states.find(s=>s.module_code===m.code);const a=data.answers.filter(x=>x.module_code===m.code);const h=data.meters.filter(x=>x.module_code===m.code).sort((x,y)=>y.created_at.localeCompare(x.created_at));const start=h.find(x=>x.reading_type==='inicial'),end=h.find(x=>x.reading_type==='final');return <div className="status-item" key={m.code}><strong>{m.code}</strong><span>{CONDITIONS.find(x=>x.value===st?.condition)?.label||'Condição não informada'}</span><small>Checklist: {a.length} item(ns) respondido(s)</small><small>Horímetro: {start?.value??'—'} → {end?.value??'—'}</small></div>;})}</div>
   </Panel>
@@ -63,10 +63,9 @@ export function HandoverScreen(props:ScreenProps&{canClose:boolean}){
    {canClose?<><div className="choice-grid"><label className={`choice-card ${mode==='mantidas'?'chosen':''}`}><input type="radio" checked={mode==='mantidas'} onChange={()=>setMode('mantidas')}/> <CheckCircle2 size={19}/> Condições mantidas</label><label className={`choice-card ${mode==='alteradas'?'chosen':''}`}><input type="radio" checked={mode==='alteradas'} onChange={()=>setMode('alteradas')}/> <AlertCircle size={19}/> Condições alteradas</label></div>
     {mode==='alteradas'&&<div className="warning-panel"><ShieldAlert size={20}/><div><strong>Atualize os itens modificados.</strong><p>Registre as alterações nos checklists correspondentes antes de encerrar. O servidor verifica se houve atualização de checklist no turno.</p><div className="inline-actions">{MODULES.map(m=><button key={m.code} className="small-link" onClick={()=>navigate('modules')}>{m.code} <ArrowRight size={13}/></button>)}</div><label className="check-inline"><input type="checkbox" checked={changesConfirmed} onChange={e=>setChangesConfirmed(e.target.checked)}/> Confirmo que as alterações foram registradas</label></div></div>}
     <label>Observação final (opcional)<textarea rows={3} value={closeNote} onChange={e=>setCloseNote(e.target.value)} placeholder="Orientação final para a equipe seguinte..."/></label>
-    {overdue&&<label>Justificativa do encerramento tardio (obrigatória)<textarea rows={3} value={lateReason} onChange={e=>setLateReason(e.target.value)} placeholder="Explique por que o turno não foi encerrado no horário..."/></label>}
-    {!showConfirm?<Button disabled={busy||(mode==='alteradas'&&!changesConfirmed)||(overdue&&lateReason.trim().length<5)} onClick={()=>setShowConfirm(true)}><ClipboardCheck size={16}/> Revisar e finalizar passagem</Button>:
+    {!showConfirm?<Button disabled={busy||(mode==='alteradas'&&!changesConfirmed)} onClick={()=>setShowConfirm(true)}><ClipboardCheck size={16}/> Revisar e finalizar passagem</Button>:
     <div className="confirm-box"><strong>Confirma o encerramento definitivo deste turno?</strong><p>Os registros comuns serão bloqueados. Pendências em aberto continuarão no próximo turno.</p><div className="action-row"><Button onClick={close} disabled={busy} variant="danger"><LockKeyhole size={16}/> Sim, encerrar turno</Button><Button variant="outline" onClick={()=>setShowConfirm(false)}>Cancelar</Button></div></div>}</>:
-    <p className="info-line"><Timer size={17}/> Somente um participante deste turno pode fazer o encerramento. O histórico continua disponível para consulta.</p>}
+    <p className="info-line"><Timer size={17}/> O encerramento só é permitido durante o próprio turno por um participante autenticado. Fora do horário, os dados ficam somente para consulta.</p>}
   </Panel>}
  </div>;
 }
