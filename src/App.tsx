@@ -120,7 +120,7 @@ function Shell(){
    const selectedIsCurrent=date===current.date&&kind===current.kind;
    const found=await getShift(date,kind,selectedIsCurrent);
    if(token!==reloadToken.current)return;
-   if(found){const latest=await getShiftData(found.id);if(token!==reloadToken.current)return;setShift(found);setData(latest);}
+   if(found){const latest=await getShiftData(found.id,found);if(token!==reloadToken.current)return;setShift(found);setData(latest);}
    else {setShift(null);setData(EMPTY_DATA);}
    setConnected(true);
   }catch(error){if(token===reloadToken.current)setConnected(false);throw error;}

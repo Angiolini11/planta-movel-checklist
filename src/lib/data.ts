@@ -1,4 +1,5 @@
 import {supabase} from './supabase';
+import {productionShiftBounds} from './time';
 import type {Shift,ShiftData,EquipmentImage,Profile} from './types';
 
 export async function getShift(date:string,kind:string,current:boolean):Promise<Shift|null>{
@@ -11,7 +12,7 @@ export async function getShift(date:string,kind:string,current:boolean):Promise<
  if(error)throw error;
  return data as Shift|null;
 }
-export async function getShiftData(id:string):Promise<ShiftData>{
+export async function getShiftData(id:string,shift:Shift):Promise<ShiftData>{
  const specs=[
   ['shift_participants','joined_at'],['module_states','updated_at'],['checklist_responses','updated_at'],
   ['module_notes','created_at'],['hourmeter_readings','created_at'],['production_records','created_at'],
@@ -22,11 +23,17 @@ export async function getShiftData(id:string):Promise<ShiftData>{
  // Todos os dados históricos da operação, inclusive pendências herdadas de turnos anteriores.
  const issuesHere=supabase.from('issues').select('*').eq('shift_id',id).order('created_at',{ascending:false}).limit(500);
  const issuesOpen=supabase.from('issues').select('*').neq('status','resolvida').order('created_at',{ascending:false}).limit(500);
- const responses=await Promise.all([...queries,issuesHere,issuesOpen]);
+ // Incluir pendências de outros turnos resolvidas dentro deste turno.
+ // Assim a equipe que concluiu o serviço aparece no seu próprio histórico.
+ const {start,end}=productionShiftBounds(shift);
+ const issuesResolvedHere=supabase.from('issues').select('*')
+  .eq('status','resolvida').gte('resolved_at',start).lt('resolved_at',end)
+  .order('resolved_at',{ascending:false}).limit(500);
+ const responses=await Promise.all([...queries,issuesHere,issuesOpen,issuesResolvedHere]);
  for(const res of responses){if(res.error)throw res.error;}
- const [participants,states,answers,moduleNotes,meters,production,stops,occurrences,handoverNotes,localIssues,openIssues]=responses.map(x=>x.data??[]);
+ const [participants,states,answers,moduleNotes,meters,production,stops,occurrences,handoverNotes,localIssues,openIssues,resolvedIssues]=responses.map(x=>x.data??[]);
  const merged=new Map<string,unknown>();
- [...localIssues,...openIssues].forEach(i=>merged.set(i.id,i));
+ [...localIssues,...openIssues,...resolvedIssues].forEach(i=>merged.set(i.id,i));
  return {participants,states,answers,moduleNotes,meters,production,stops,occurrences,handoverNotes,audit:[],issues:Array.from(merged.values())} as ShiftData;
 }
 export async function getImages(){

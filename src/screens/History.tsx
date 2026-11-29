@@ -3,6 +3,7 @@ import {Archive,ChevronRight,Download,FileClock,History as HistoryIcon} from 'lu
 import {MODULES,QUESTIONS} from '../lib/catalog';
 import {supabase} from '../lib/supabase';
 import {formatDate,isShiftEnded,productionPeriodLabel} from '../lib/time';
+import {resolvedDuringShift} from '../lib/continuity';
 import {makePdf} from '../lib/pdf';
 import {Panel,Button,Empty,Pill,Photo,Stamp,Loading} from '../components/Shared';
 import type {Shift} from '../lib/types';
@@ -21,6 +22,8 @@ export function HistoryScreen(props:ScreenProps&{chooseShift:(s:Shift)=>void}){
  const filteredAnswer=data.answers.filter(a=>(!moduleFilter||a.module_code===moduleFilter)&&(!operatorFilter||a.updated_by_name===operatorFilter));
  const matchOperator=(name:string)=>!operatorFilter||name===operatorFilter;
  const filteredIssues=data.issues.filter(i=>i.shift_id===shift.id&&(!moduleFilter||i.module_code===moduleFilter)&&matchOperator(i.operator_name));
+ const inheritedResolvedHere=data.issues.filter(i=>i.shift_id!==shift.id&&resolvedDuringShift(i,shift)
+  &&(!moduleFilter||i.module_code===moduleFilter)&&matchOperator(i.resolved_by_name||''));
  return <div className="page-stack"><div className="page-title"><div><span className="eyebrow">CONSULTA DE REGISTROS</span><h1>Histórico de turnos</h1><p>Consulte os registros ativos dos turnos e relatórios anteriores.</p></div><HistoryIcon size={30}/></div>
   <Panel title="Localizar turno" sub="Últimos 100 turnos cadastrados. Use a data para restringir os resultados.">
    <div className="form-grid filter-grid"><label>Data<input type="date" value={dateFilter} onChange={e=>setDateFilter(e.target.value)}/></label><label>Turno<select value={kindFilter} onChange={e=>setKindFilter(e.target.value)}><option value="">Todos</option><option value="diurno">Diurno</option><option value="noturno">Noturno</option></select></label><label>Letra<select value={crewFilter} onChange={e=>setCrewFilter(e.target.value)}><option value="">Todas</option>{(["A","B","C","D"] as const).map(l=><option key={l} value={l}>{l}</option>)}</select></label></div>
@@ -38,8 +41,15 @@ export function HistoryScreen(props:ScreenProps&{chooseShift:(s:Shift)=>void}){
   <div className="two-col"><Panel title="Produção" sub="Registros por material.">{data.production.filter(p=>!moduleFilter||p.modules.includes(moduleFilter as never)).filter(p=>matchOperator(p.operator_name)).map(p=><div className="record" key={p.id}><strong>{p.material==='Outro'?p.other_material:p.material} · {p.tonnage===null?'Não informado':p.tonnage+' t'}</strong><p className="muted">Período: {productionPeriodLabel(p.starts_at,p.ends_at)}</p>{p.notes&&<p>{p.notes}</p>}<Stamp name={p.operator_name} date={p.created_at}/></div>)}{!data.production.length&&<Empty/>}</Panel>
    <Panel title="Paradas e ocorrências" sub="Ocorrências registradas durante o turno.">{data.stops.filter(p=>(!moduleFilter||p.affected===moduleFilter||p.affected==='Planta inteira')&&matchOperator(p.operator_name)).map(p=><div className="record" key={p.id}><strong>Parada · {p.affected}</strong><p>{p.reason}</p><Stamp name={p.operator_name} date={p.created_at}/></div>)}{!moduleFilter&&data.occurrences.filter(p=>matchOperator(p.operator_name)).map(p=><div className="record" key={p.id}><strong>Ocorrência · {p.category}</strong><p>{p.description}</p><Stamp name={p.operator_name} date={p.created_at}/></div>)}{!data.stops.length&&!data.occurrences.length&&<Empty/>}</Panel></div>
   <Panel title="Anomalias e pendências originadas neste turno" sub="Pendências resolvidas continuam acessíveis.">
-   {filteredIssues.length?filteredIssues.map(i=><div key={i.id} className="record"><div className="record-top"><strong>{i.module_code||'Ocorrência'}</strong><Pill text={i.status.replaceAll('_',' ')} kind={i.status==='resolvida'?'good':'warn'}/></div><p>{i.description}</p>{i.solution&&<p className="solution">Solução: {i.solution}</p>}<Stamp name={i.operator_name} date={i.created_at}/></div>):<Empty/>}
+   {filteredIssues.length?filteredIssues.map(i=><div key={i.id} className="record"><div className="record-top"><strong>{i.module_code||'Ocorrência'}</strong><Pill text={i.status.replaceAll('_',' ')} kind={i.status==='resolvida'?'good':'warn'}/></div><p>{i.description}</p>{i.solution&&<p className="solution">Solução: {i.solution}{i.resolved_by_name?` · ${i.resolved_by_name}`:''}</p>}<Stamp name={i.operator_name} date={i.created_at}/></div>):<Empty/>}
   </Panel>
+  {inheritedResolvedHere.length>0&&<Panel title="Pendências de outros turnos concluídas nesta Letra" sub="O registro original continua no turno que iniciou o serviço; aqui aparece a conclusão realizada por esta equipe.">
+   <div className="record-list">{inheritedResolvedHere.map(i=>{const origin=list.find(s=>s.id===i.shift_id);return <div key={i.id} className="record">
+    <div className="record-top"><strong>{i.description}</strong><Pill kind="good" text="Concluída"/></div>
+    <p className="muted">Origem: {origin?`${formatDate(origin.shift_date)} · ${origin.kind==='diurno'?'Diurno':'Noturno'} · ${origin.crew_letter?`Letra ${origin.crew_letter}`:'Letra não informada'}`:'turno anterior'}</p>
+    <p className="solution">Conclusão: {i.solution}</p><Stamp name={i.resolved_by_name} date={i.resolved_at}/>
+   </div>;})}</div>
+  </Panel>}
   <div className="two-col"><Panel title="Observações dos módulos" sub="Cada nota mantém sua autoria.">{data.moduleNotes.filter(n=>(!moduleFilter||n.module_code===moduleFilter)&&matchOperator(n.operator_name)).map(n=><div key={n.id} className="record"><strong>{n.module_code}</strong><p>{n.body}</p><Stamp name={n.operator_name} date={n.created_at}/></div>)}{!data.moduleNotes.length&&<Empty/>}</Panel>
    <Panel title="Passagem final" sub="Registro de encerramento da equipe."><div className="record"><strong>{shift.closed_by_name||'Aguardando fechamento'}</strong><p>{shift.close_notes||'Sem observações finais.'}</p>{shift.late_reason&&<p>Justificativa tardia: {shift.late_reason}</p>}<Stamp date={shift.closed_at}/></div>{data.handoverNotes.filter(n=>matchOperator(n.operator_name)).map(n=><div className="record" key={n.id}><p>{n.body}</p><Stamp name={n.operator_name} date={n.created_at}/></div>)}</Panel></div>
 

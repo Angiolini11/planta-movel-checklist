@@ -48,7 +48,7 @@ export function makePdf(shift:Shift,data:ShiftData){
  section('Paradas e ocorrências');
  const events=[
   ...data.stops.map(s=>({time:s.starts_at||s.created_at,kind:`Parada · ${s.affected}`,detail:`${s.reason} · ${displayDuration(durationMins(s.starts_at,s.ends_at))}`})),
-  ...data.occurrences.map(o=>({time:o.happened_at,kind:o.category,detail:o.description}))
+  ...data.occurrences.filter(o=>!o.generate_pending||!data.issues.some(i=>i.origin==='ocorrencia'&&i.origin_id===o.id&&i.status!=='resolvida')).map(o=>({time:o.happened_at,kind:o.category,detail:o.description}))
  ].sort((a,b)=>a.time.localeCompare(b.time));
  table(['Horário','Tipo','Resumo'],events.length?events.slice(0,8).map(e=>[formatWhen(e.time),e.kind,cut(e.detail,85)]):[['—','Sem registros','—']]);
  if(events.length>8){doc.setFontSize(8);doc.setTextColor(...dark);doc.text(`+ ${events.length-8} registro(s) adicionais no histórico online.`,margin,y+2);y+=5;}

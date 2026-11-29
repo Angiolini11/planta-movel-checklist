@@ -11,5 +11,5 @@ test('letra A/B/C/D valida no banco',()=>{assert.match(sql,/CHECK \(crew_letter 
 test('somente durante turno atual pelo servidor',()=>{assert.match(sql,/public\.can_edit_shift\(p_shift_id\)/);assert.match(sql,/FOR UPDATE/);});
 test('impede atualização concorrente sem aviso',()=>{assert.match(sql,/IS DISTINCT FROM p_expected_letter/);});
 test('RPC não publica operação ao anon',()=>{assert.match(sql,/REVOKE ALL ON FUNCTION public\.set_shift_crew_letter/);assert.match(sql,/TO authenticated/);});
-test('turma visível e editável na interface',()=>{assert.match(app,/Turma do turno/);assert.match(app,/saveCrew/);assert.match(types,/crew_letter:CrewLetter\|null/);});
-test('turma no PDF e histórico',()=>{assert.match(pdf,/Turma não informada/);assert.match(history,/crewFilter/);});
+test('letra visível e editável na interface',()=>{assert.match(app,/Letra do turno/);assert.match(app,/saveCrew/);assert.match(types,/crew_letter:CrewLetter\|null/);});
+test('letra no PDF e histórico',()=>{assert.match(pdf,/Letra não informada/);assert.match(history,/crewFilter/);});
